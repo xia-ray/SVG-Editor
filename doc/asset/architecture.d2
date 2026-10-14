@@ -1,0 +1,11 @@
+direction: right
+
+User.shape: person
+Action.shape: circle
+Graph.shape: circle
+File.shape: circle
+
+User -> Command
+Command -> Action: parse
+Action -> Graph: update
+Graph -> File: update

@@ -1,0 +1,62 @@
+direction: up
+
+*: {
+  !&label: Graph
+  !&label: File
+  shape: class
+}
+
+Session: {
+  action_history: "Action[]"
+  active_file: File
+}
+
+Cli: "Cli (Singleton)" {
+  GetCmd(): String
+}
+
+GraphAction: {
+  Execute(Graph): void
+  Revert(Graph): void
+}
+SessionAction: {
+  Execute(Session): void
+  Revert(Session): void
+}
+GraphAction -> SessionAction
+
+Graph: {
+  *.shape: class
+  NodeProperty: {
+    file_ptr: FileLeafNodePtr
+  }
+  Node: {
+    node_shape: "Shape"
+    properties: "NodeProperty[]"
+    file_ptr: FileBranchNodePtr
+    children: "NodeIdx[]"
+  }
+  Graph: {
+    nodes: GraphNode
+  }
+  NodeProperty -> Node
+  Node -> Graph
+}
+
+File: {
+  *.shape: class
+  File: {
+    lines: "String[]"
+    Save(filepath): void
+  }
+  BranchNodePtr: {
+    st, ed: LineIdx
+  }
+  LeafNodePtr: {
+    line_idx: LineIdx
+  }
+  File -> BranchNodePtr
+  File -> LeafNodePtr
+}
+File.BranchNodePtr -> Graph.Node
+File.LeafNodePtr -> Graph.NodeProperty
