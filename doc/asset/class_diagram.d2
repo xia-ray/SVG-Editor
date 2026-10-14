@@ -1,62 +1,185 @@
-direction: up
+direction: down
 
-*: {
-  !&label: Graph
-  !&label: File
-  shape: class
-}
+Presentation: "Presentation / cli" {
+  style.fill: "#eaf2ff"
 
-Session: {
-  action_history: "Action[]"
-  active_file: File
-}
-
-Cli: "Cli (Singleton)" {
-  GetCmd(): String
-}
-
-GraphAction: {
-  Execute(Graph): void
-  Revert(Graph): void
-}
-SessionAction: {
-  Execute(Session): void
-  Revert(Session): void
-}
-GraphAction -> SessionAction
-
-Graph: {
-  *.shape: class
-  NodeProperty: {
-    file_ptr: FileLeafNodePtr
+  Cli: {
+    shape: class
+    Run(): void
+    Print(result): void
   }
-  Node: {
-    node_shape: "Shape"
-    properties: "NodeProperty[]"
-    file_ptr: FileBranchNodePtr
-    children: "NodeIdx[]"
+
+  CommandParser: {
+    shape: class
+    Parse(line): Action
   }
-  Graph: {
-    nodes: GraphNode
-  }
-  NodeProperty -> Node
-  Node -> Graph
+
 }
 
-File: {
-  *.shape: class
-  File: {
-    lines: "String[]"
-    Save(filepath): void
+Application: "Application / application" {
+  style.fill: "#fff4df"
+
+  Session: {
+    shape: class
+    -active_document: "Document?"
+    -active_file_path: "String?"
+    -action_history: "EditAction[]"
+    -action_cursor: int
+    -history_blocked: boolean
+    Execute(action): ActionResult
+    Undo(): ActionResult
+    Redo(): ActionResult
+    ReplaceDocument(document, path): void
+    EstablishHistoryBarrier(): void
   }
-  BranchNodePtr: {
-    st, ed: LineIdx
+
+  Action: "Action (interface)" {
+    shape: class
+    HistoryPolicy(): "edit | barrier | preserve | control"
+    Execute(session): ActionResult
   }
-  LeafNodePtr: {
-    line_idx: LineIdx
+
+  EditAction: "EditAction (abstract)" {
+    shape: class
+    -before: "DocumentSnapshot?"
+    -after: "DocumentSnapshot?"
+    Execute(session): ActionResult
+    Revert(session): ActionResult
+    Redo(session): ActionResult
   }
-  File -> BranchNodePtr
-  File -> LeafNodePtr
+
+  DocumentAction: "Document actions\nInitAction / ReadAction / SaveAction / ResizeCanvasAction"
+
+  DisplayAction: "Display actions\nTreeAction / ShowAction / HelpAction / QueryCanvasAction"
+
+  HistoryAction: "History actions\nUndoAction / RedoAction\ndelegate to Session; never recorded"
+
+  Edits: "Concrete edit actions\nCreate / Delete / Move / Scale / Set\nGroup / Ungroup / AddTo / Front / Back"
+
 }
-File.BranchNodePtr -> Graph.Node
-File.LeafNodePtr -> Graph.NodeProperty
+
+Domain: "Domain / domain" {
+  style.fill: "#eaf7ee"
+
+  Document: {
+    shape: class
+    -width: number
+    -height: number
+    -shapes: "Map<ShapeId, SvgShape>"
+    -root_children: "ShapeId[] (ordered)"
+    Find(id): SvgShape
+    Insert(shape, parentId, index): void
+    DeleteSubtree(id): void
+    Reparent(id, parentId, index): void
+    Group(newId, memberIds): void
+    Ungroup(id): void
+    Reorder(id, position): void
+    Resize(width, height): void
+    Snapshot(): DocumentSnapshot
+    Restore(snapshot): void
+  }
+
+  SvgShape: "SvgShape (abstract)" {
+    shape: class
+    -id: "ShapeId (immutable)"
+    -parent_id: "ShapeId? (null = document root)"
+    -style: "optional fill / stroke / stroke-width"
+    Move(dx, dy): void
+    Scale(factor): void
+    SetAttribute(name, value): void
+    Describe(): ShapeDescription
+    ToSvgElement(): XmlElement
+    Clone(): SvgShape
+  }
+
+  Leaves: "Leaf shape classes\nRect / Circle / Ellipse / Line / Text\nprivate geometry; Text owns text content\npolymorphic geometry and attribute validation"
+
+  Group: {
+    shape: class
+    -children: "ShapeId[] (ordered)"
+    -document: "Document (resolve child IDs)"
+    Move(dx, dy): void
+    Scale(factor): void
+    SetAttribute(name, value): void
+  }
+
+  DocumentSnapshot: {
+    shape: class
+    -state: "deep copy of canvas and shape tree"
+  }
+
+  ShapeFactory: {
+    shape: class
+    Create(type, id, params): SvgShape
+    FromSvgElement(element): SvgShape
+  }
+
+}
+
+Persistence: "Persistence / persistence" {
+  style.fill: "#f2edff"
+
+  SvgStorage: {
+    shape: class
+    Read(path): ImportResult
+    Save(document, path): void
+  }
+
+  SvgCodec: {
+    shape: class
+    Decode(xml): ImportResult
+    Encode(document): String
+  }
+
+  ImportResult: {
+    shape: class
+    document: Document
+    warnings: "String[]"
+  }
+
+}
+
+# Fully qualified edges make cross-boundary dependencies explicit.
+Presentation.Cli -> Presentation.CommandParser: parse
+Presentation.Cli -> Application.Session: execute
+Presentation.CommandParser -> Application.Action: construct
+Application.Session -> Application.Action: invoke
+Application.Session -> Application.EditAction: history entries
+Application.Session -> Domain.Document: owns
+Application.EditAction -> Application.Action: implements
+Application.DocumentAction -> Application.Action: implements
+Application.DisplayAction -> Application.Action: implements
+Application.HistoryAction -> Application.Action: implements
+Application.Edits -> Application.EditAction: extends
+Application.EditAction -> Domain.DocumentSnapshot: before / after
+Domain.Document -> Domain.SvgShape: owns by ID
+Domain.Document -> Domain.DocumentSnapshot: capture / restore
+Domain.Group -> Domain.SvgShape: extends
+Domain.Leaves -> Domain.SvgShape: extend
+Domain.Group -> Domain.Document: resolve child IDs
+Application.Edits -> Domain.ShapeFactory: create
+Domain.ShapeFactory -> Domain.SvgShape: construct
+Application.DocumentAction -> Persistence.SvgStorage: read / save
+Persistence.SvgStorage -> Persistence.SvgCodec: decode / encode
+Persistence.SvgCodec -> Domain.ShapeFactory: import
+Persistence.SvgCodec -> Persistence.ImportResult: temporary validated document
+Persistence.SvgCodec -> Domain.SvgShape: polymorphic serialization
+
+# Allowed module dependencies: Presentation -> Application;
+# Application -> Domain and Persistence; Persistence -> Domain.
+# Domain must not import Presentation, Application, or Persistence.
+# XML element values in Domain are data, not filesystem/codec dependencies.
+
+# Each concrete action and shape is a separate class/file; family boxes are shorthand.
+# All model fields are encapsulated; structural mutation is controlled by Document.
+# Document enforces unique IDs, valid parents, acyclic edges and sibling order.
+# Group move/scale resolve children and recurse; scale changes position and size.
+# Group set changes its own allowed SVG attributes, preserving SVG inheritance.
+# Snapshots preserve concrete classes and rebind Group.document on restoration.
+# Cursor is the index of the next action to redo, in [0, history.length].
+# Undo/redo move the cursor only after success. New successful edits truncate redo.
+# Barrier policy: successful init/read/save/resize clear history and set blocked.
+# Successful edits unblock; display actions preserve history; failures preserve all state.
+# Save retains the active document. Read/init replace it only after success.
+# Import reserves explicit IDs before assigning missing IDs and returns warnings.
+# Parser command-name and factory type-name dispatch are pending refactoring.

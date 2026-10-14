@@ -1,11 +1,77 @@
-direction: right
+direction: down
 
-User.shape: person
-Action.shape: circle
-Graph.shape: circle
-File.shape: circle
+Presentation: "Presentation / cli" {
+  style.fill: "#eaf2ff"
 
-User -> Command
-Command -> Action: parse
-Action -> Graph: update
-Graph -> File: update
+  Cli: "CLI / presentation\nREPL, quoting, comments, output"
+
+  Dispatcher: "Command parser / dispatcher\ncommand name -> Action\nName dispatch: pending refactoring"
+
+}
+
+Application: "Application / application" {
+  style.fill: "#fff4df"
+
+  Session: "Session\nactive document + optional file path\naction history + cursor + blocked flag"
+
+  Action: "Actions (Command pattern)\nedit / document / display / history control"
+
+}
+
+Domain: "Domain / domain" {
+  style.fill: "#eaf7ee"
+
+  Document: "Document graph\nID lookup + ordered ID edges\ncanvas size + structural invariants"
+
+  Shapes: "Shape hierarchy (Composite)\nrect / circle / ellipse / line / text / g\ngeometry + attribute validation"
+
+  Factory: "Shape factory\ntype name -> shape class\nName dispatch: pending refactoring"
+
+}
+
+Persistence: "Persistence / persistence" {
+  style.fill: "#f2edff"
+
+  Storage: "SVG storage\nread / write files"
+
+  Codec: "SVG codec\nparse / serialize\nvalidate imports + assign missing IDs"
+
+}
+
+External: "External actors and files" {
+  style.fill: "#f3f4f6"
+
+  User.shape: person
+
+  File: "SVG file on disk"
+  File.shape: cylinder
+
+}
+
+# Fully qualified edges make cross-boundary dependencies explicit.
+External.User -> Presentation.Cli: commands / results
+Presentation.Cli -> Presentation.Dispatcher: parse input
+Presentation.Dispatcher -> Application.Action: construct
+Presentation.Cli -> Application.Session: execute action / display result
+Application.Session -> Application.Action: execute / undo / redo
+Application.Session -> Domain.Document: owns current document
+Application.Action -> Domain.Document: edits / queries
+Application.Action -> Domain.Factory: create
+Application.Action -> Persistence.Storage: read / save
+Persistence.Storage -> Persistence.Codec: decode / encode
+Persistence.Storage -> External.File: explicit read / save only
+Persistence.Codec -> Domain.Factory: construct imported shapes
+Persistence.Codec -> Domain.Document: build temporary document / serialize
+Domain.Document -> Domain.Shapes: owns shapes by ID
+Domain.Factory -> Domain.Shapes: construct
+
+# Allowed module dependencies: Presentation -> Application;
+# Application -> Domain and Persistence; Persistence -> Domain.
+# Domain must not import Presentation, Application, or Persistence.
+# XML element values in Domain are data, not filesystem/codec dependencies.
+
+# Arrows show responsibility/use, not a strict module import DAG.
+# Domain (Document + shapes) has no dependency on CLI or filesystem code.
+# Document actions update Session through their execution context.
+# Successful init/read/save/canvas resize clear history and block undo/redo.
+# The next successful edit unblocks history; failed actions change no state.
