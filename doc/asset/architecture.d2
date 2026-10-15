@@ -14,7 +14,7 @@ Application: "Application / application" {
 
   Session: "Session\nactive document + optional file path\naction history + cursor + blocked flag"
 
-  Action: "Actions (Command pattern)\nedit / document / display / history control"
+  Action: "Actions (Command pattern)\nedit / document / display / history control\nEdit actions implement Execute + Revert"
 
 }
 
@@ -75,3 +75,5 @@ Domain.Factory -> Domain.Shapes: construct
 # Document actions update Session through their execution context.
 # Successful init/read/save/canvas resize clear history and block undo/redo.
 # The next successful edit unblocks history; failed actions change no state.
+
+# Undo calls action.Revert; redo calls action.Execute. No document snapshots.

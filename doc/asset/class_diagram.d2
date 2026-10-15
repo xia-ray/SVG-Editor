@@ -6,7 +6,7 @@ Presentation: "Presentation / cli" {
   Cli: {
     shape: class
     Run(): void
-    Print(result): void
+    ExecuteLine(line): "String[]"
   }
 
   CommandParser: {
@@ -30,7 +30,6 @@ Application: "Application / application" {
     Undo(): ActionResult
     Redo(): ActionResult
     ReplaceDocument(document, path): void
-    EstablishHistoryBarrier(): void
   }
 
   Action: "Action (interface)" {
@@ -41,11 +40,8 @@ Application: "Application / application" {
 
   EditAction: "EditAction (abstract)" {
     shape: class
-    -before: "DocumentSnapshot?"
-    -after: "DocumentSnapshot?"
     Execute(session): ActionResult
     Revert(session): ActionResult
-    Redo(session): ActionResult
   }
 
   DocumentAction: "Document actions\nInitAction / ReadAction / SaveAction / ResizeCanvasAction"
@@ -75,8 +71,9 @@ Domain: "Domain / domain" {
     Ungroup(id): void
     Reorder(id, position): void
     Resize(width, height): void
-    Snapshot(): DocumentSnapshot
-    Restore(snapshot): void
+    RemoveSubtree(id): RemovedSubtree
+    RestoreSubtree(removed): void
+    RestorePlacements(placements): void
   }
 
   SvgShape: "SvgShape (abstract)" {
@@ -89,7 +86,6 @@ Domain: "Domain / domain" {
     SetAttribute(name, value): void
     Describe(): ShapeDescription
     ToSvgElement(): XmlElement
-    Clone(): SvgShape
   }
 
   Leaves: "Leaf shape classes\nRect / Circle / Ellipse / Line / Text\nprivate geometry; Text owns text content\npolymorphic geometry and attribute validation"
@@ -101,11 +97,6 @@ Domain: "Domain / domain" {
     Move(dx, dy): void
     Scale(factor): void
     SetAttribute(name, value): void
-  }
-
-  DocumentSnapshot: {
-    shape: class
-    -state: "deep copy of canvas and shape tree"
   }
 
   ShapeFactory: {
@@ -151,9 +142,7 @@ Application.DocumentAction -> Application.Action: implements
 Application.DisplayAction -> Application.Action: implements
 Application.HistoryAction -> Application.Action: implements
 Application.Edits -> Application.EditAction: extends
-Application.EditAction -> Domain.DocumentSnapshot: before / after
 Domain.Document -> Domain.SvgShape: owns by ID
-Domain.Document -> Domain.DocumentSnapshot: capture / restore
 Domain.Group -> Domain.SvgShape: extends
 Domain.Leaves -> Domain.SvgShape: extend
 Domain.Group -> Domain.Document: resolve child IDs
@@ -175,7 +164,9 @@ Persistence.SvgCodec -> Domain.SvgShape: polymorphic serialization
 # Document enforces unique IDs, valid parents, acyclic edges and sibling order.
 # Group move/scale resolve children and recurse; scale changes position and size.
 # Group set changes its own allowed SVG attributes, preserving SVG inheritance.
-# Snapshots preserve concrete classes and rebind Group.document on restoration.
+# Each concrete EditAction owns its inverse data: old attributes, placements, or a removed subtree.
+# Undo calls Revert; redo calls Execute again. The active document is not replaced.
+# Geometry actions retain prior numeric values to avoid floating-point inverse drift.
 # Cursor is the index of the next action to redo, in [0, history.length].
 # Undo/redo move the cursor only after success. New successful edits truncate redo.
 # Barrier policy: successful init/read/save/resize clear history and set blocked.

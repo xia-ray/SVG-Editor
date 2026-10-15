@@ -1,0 +1,32 @@
+@startuml
+title Phase 1 SVG editor: module dependencies
+skinparam componentStyle rectangle
+package "Presentation / src/cli" {
+  [CLI and command parser] as CLI
+}
+package "Application / src/application" {
+  [Session and history cursor] as Session
+  [Actions: Execute / Revert] as Actions
+}
+package "Domain / src/domain" {
+  [Document and ordered ID tree] as Document
+  [Shape hierarchy and factory] as Shapes
+}
+package "Persistence / src/persistence" {
+  [SVG storage and codec] as Storage
+}
+CLI --> Session
+CLI --> Actions : construct
+Session --> Actions : execute / revert
+Session --> Document : owns
+Actions --> Document
+Actions --> Shapes
+Actions --> Storage : read / save
+Document --> Shapes
+Storage --> Document
+Storage --> Shapes
+note bottom of Shapes
+Domain has no dependency on CLI,
+application or filesystem code.
+end note
+@enduml
