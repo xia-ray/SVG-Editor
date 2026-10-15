@@ -1,28 +1,61 @@
 import { createInterface } from 'node:readline';
+import type { Interface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
-import { Session } from '../application/Session.js';
-import { CommandParser } from './CommandParser.js';
+import type { Command } from '../Command/Command.js';
+import { parseCommand } from './parseCommand.js';
+
+/** Owns input/output state, prompting and help; command execution stays in main. */
 export class Cli {
-  constructor(private readonly session = new Session(), private readonly parser = new CommandParser()) {}
-  executeLine(line: string): string[] {
-    try { const action = this.parser.parse(line); return action ? this.session.Execute(action) : []; }
-    catch (error) { return [`error: ${(error instanceof Error ? error.message : String(error)).replace(/[\r\n]+/g, ' ')}`]; }
+  private readonly reader: Interface;
+  private readonly lines: AsyncIterator<string>;
+  private readonly terminal: boolean;
+  private closed = false;
+  constructor(
+    input: Readable,
+    private readonly output: Writable,
+  ) {
+    this.terminal =
+      input === process.stdin &&
+      !!process.stdin.isTTY &&
+      output === process.stdout &&
+      !!process.stdout.isTTY;
+    this.reader = createInterface({ input, output, terminal: this.terminal, crlfDelay: Infinity });
+    // Attach the iterator immediately so buffered/piped input is not lost before nextCommand().
+    this.lines = this.reader[Symbol.asyncIterator]();
+    this.reader.on('close', () => {
+      this.closed = true;
+    });
+    this.reader.setPrompt('svg> ');
+    this.print("svg-editor 0.1 - type 'help' for commands");
   }
-  async run(input: Readable = process.stdin, output: Writable = process.stdout): Promise<void> {
-    const terminal = input === process.stdin && !!process.stdin.isTTY && output === process.stdout && !!process.stdout.isTTY;
-    const reader = createInterface({ input, output, terminal, crlfDelay: Infinity });
-    let closed = false;
-    reader.on('close', () => { closed = true; });
-    output.write("svg-editor 0.1 - type 'help' for commands\n");
-    reader.setPrompt('svg> ');
-    const prompt = (): void => {
-      if (!terminal) output.write('svg> ');
-      else if (!closed) reader.prompt();
-    };
-    prompt();
-    for await (const line of reader) {
-      for (const result of this.executeLine(line)) output.write(result + '\n');
-      prompt();
+  /** Skip comments, help and malformed input; return the next command, or null only at EOF. */
+  async nextCommand(): Promise<Command | null> {
+    while (true) {
+      // EOF may have closed readline while the iterator still has buffered lines to deliver.
+      if (!this.terminal) this.output.write('svg> ');
+      else if (!this.closed) this.reader.prompt();
+      const line = await this.lines.next();
+      if (line.done) return null;
+      try {
+        const command = parseCommand(line.value, (message) => this.print(message));
+        if (command) return command;
+      } catch (error) {
+        this.printError(error);
+      }
     }
+  }
+  /** Write a command result or a CLI-owned help message. */
+  print(message: string): void {
+    this.output.write(message + '\n');
+  }
+  /** Keep all failures on one output line with the required prefix. */
+  printError(error: unknown): void {
+    this.print(
+      `error: ${(error instanceof Error ? error.message : String(error)).replace(/[\r\n]+/g, ' ')}`,
+    );
+  }
+  /** Release readline listeners when the main loop ends or exits exceptionally. */
+  close(): void {
+    this.reader.close();
   }
 }

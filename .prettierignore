@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+doc/phase_cli_1.md
+*.svg
+*.tmp

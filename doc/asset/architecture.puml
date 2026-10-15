@@ -1,32 +1,48 @@
 @startuml
-title Phase 1 SVG editor: module dependencies
 skinparam componentStyle rectangle
-package "Presentation / src/cli" {
-  [CLI and command parser] as CLI
+title SVG editor: stream-owning Cli and concrete Session
+component "main.ts\nnextCommand -> Execute -> retain session" as Main
+package "Cli" {
+  component "Cli(input, output)\nnextCommand()" as CLI
+  component "Parser\nprivate command map" as Parser
 }
-package "Application / src/application" {
-  [Session and history cursor] as Session
-  [Actions: Execute / Revert] as Actions
+package "Command" {
+  interface "Command.Execute(Session | null, DocumentStore)" as Command
+  component "InitCommand / ReadCommand" as Lifecycle
+  component "ActionCommand / SessionCommand" as ActionCommand
 }
-package "Domain / src/domain" {
-  [Document and ordered ID tree] as Document
-  [Shape hierarchy and factory] as Shapes
+package "Session" {
+  component "Session\nreadonly Graph + Document" as Session
 }
-package "Persistence / src/persistence" {
-  [SVG storage and codec] as Storage
+package "Action" {
+  interface "Action / ReversibleAction" as Action
+  component "Concrete actions" as Concrete
 }
-CLI --> Session
-CLI --> Actions : construct
-Session --> Actions : execute / revert
-Session --> Document : owns
-Actions --> Document
-Actions --> Shapes
-Actions --> Storage : read / save
-Document --> Shapes
-Storage --> Document
-Storage --> Shapes
-note bottom of Shapes
-Domain has no dependency on CLI,
-application or filesystem code.
-end note
+package "Graph" {
+  component "Graph / shapes / configs / ShapeAttrs" as Graph
+  component "XmlElement tree\nrevision-based caches" as Xml
+}
+package "Document" {
+  component "Document / SVG functions" as Document
+}
+Main --> CLI : nextCommand
+Main --> Command : Execute
+CLI --> Parser
+Parser --> Lifecycle : construct
+Parser --> ActionCommand : wrap action
+Parser --> Concrete : construct
+Parser --> Graph : typed configs / attributes
+Lifecycle ..|> Command
+ActionCommand ..|> Command
+Lifecycle --> Session : creates
+ActionCommand --> Session : Execute(action)
+ActionCommand --> Action : interface only
+Session --> Graph : fixed reference
+Session --> Document : fixed reference
+Session --> Action : executes / history
+Concrete ..|> Action
+Concrete --> Session
+Graph --> Xml : synchronize mutations
+Document --> Xml : serialize cached output
+Document --> Graph
 @enduml

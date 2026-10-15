@@ -1,79 +1,63 @@
 direction: down
-
-Presentation: "Presentation / cli" {
+Main: "main.ts" {
+  Loop: "await cli.nextCommand()\ncommand.Execute(currentSession, storage)\nretain returned Session and print output"
+}
+Cli: "Cli / interaction and parsing" {
   style.fill: "#eaf2ff"
-
-  Cli: "CLI / presentation\nREPL, quoting, comments, output"
-
-  Dispatcher: "Command parser / dispatcher\ncommand name -> Action\nName dispatch: pending refactoring"
-
+  IO: "Cli(input, output)\nreadline + prompting + help\nnextCommand(): Command | null"
+  Parser: "parseCommand / tokenize\nprivate command map\nparse typed configs / attributes\nconstruct concrete actions and commands"
 }
-
-Application: "Application / application" {
+Command: "Command / executable requests" {
+  style.fill: "#eaf2ff"
+  Contract: "Command.Execute(Session | null, DocumentStore)"
+  Lifecycle: "InitCommand / ReadCommand\ncreate new graph, document and session"
+  Delegate: "ActionCommand (abstract)\nAction field; no concrete action imports\nSessionCommand is the concrete wrapper"
+}
+Session: "Session / fixed resources and history" {
   style.fill: "#fff4df"
-
-  Session: "Session\nactive document + optional file path\naction history + cursor + blocked flag"
-
-  Action: "Actions (Command pattern)\nedit / document / display / history control\nEdit actions implement Execute + Revert"
-
+  State: "Session(graph: Graph, document: Document)\nreadonly resources + history cursor\nExecute / Undo / Redo"
 }
-
-Domain: "Domain / domain" {
+Action: "Action / operation contract and implementations" {
+  style.fill: "#fff4df"
+  Contract: "Action / ReversibleAction\nExecute(Session) / Revert(Session)"
+  Concrete: "Edit / Save / Resize / Query / Undo / Redo\ncommand-specific inverse data"
+}
+Graph: "Graph / behavioral model" {
   style.fill: "#eaf7ee"
-
-  Document: "Document graph\nID lookup + ordered ID edges\ncanvas size + structural invariants"
-
-  Shapes: "Shape hierarchy (Composite)\nrect / circle / ellipse / line / text / g\ngeometry + attribute validation"
-
-  Factory: "Shape factory\ntype name -> shape class\nName dispatch: pending refactoring"
-
+  Cache: "Persistent XmlElement tree\nrevision / serializedRevision\ncache unaffected subtrees"
+  Model: "Graph + shapes + typed configs / attributes\ncanvas, ordered IDs and invariants"
 }
-
-Persistence: "Persistence / persistence" {
+Document: "Document / file identity and I/O" {
   style.fill: "#f2edff"
-
-  Storage: "SVG storage\nread / write files"
-
-  Codec: "SVG codec\nparse / serialize\nvalidate imports + assign missing IDs"
-
+  Model: "Document + DocumentStore\nreadSvg / saveSvg / encodeSvg / decodeSvg"
 }
+Main.Loop -> Document.Model: provides file operations
+Main.Loop -> Cli.IO: request command
+Main.Loop -> Command.Contract: execute
+Cli.IO -> Cli.Parser: parse input
+Cli.Parser -> Command.Lifecycle: construct
+Cli.Parser -> Command.Delegate: wrap action
+Cli.Parser -> Graph.Model: typed configs / attributes
+Cli.Parser -> Action.Concrete: construct
+Command.Lifecycle -> Command.Contract: implements
+Command.Delegate -> Command.Contract: implements
+Command.Delegate -> Action.Contract: holds interface
+Command.Delegate -> Session.State: Execute(action)
+Command.Lifecycle -> Session.State: creates
+Command.Lifecycle -> Graph.Model: creates / imports
+Command.Lifecycle -> Document.Model: creates
+Session.State -> Graph.Model: fixed concrete graph
+Session.State -> Document.Model: fixed concrete document
+Session.State -> Action.Contract: executes / retains history
+Action.Concrete -> Action.Contract: implements
+Action.Concrete -> Session.State: consumes
+Action.Concrete -> Graph.Model: edits
+Action.Concrete -> Document.Model: saves
+Graph.Model -> Graph.Cache: synchronize mutations
+Document.Model -> Graph.Model: imports
+Document.Model -> Graph.Cache: serialize cached output
 
-External: "External actors and files" {
-  style.fill: "#f3f4f6"
-
-  User.shape: person
-
-  File: "SVG file on disk"
-  File.shape: cylinder
-
-}
-
-# Fully qualified edges make cross-boundary dependencies explicit.
-External.User -> Presentation.Cli: commands / results
-Presentation.Cli -> Presentation.Dispatcher: parse input
-Presentation.Dispatcher -> Application.Action: construct
-Presentation.Cli -> Application.Session: execute action / display result
-Application.Session -> Application.Action: execute / undo / redo
-Application.Session -> Domain.Document: owns current document
-Application.Action -> Domain.Document: edits / queries
-Application.Action -> Domain.Factory: create
-Application.Action -> Persistence.Storage: read / save
-Persistence.Storage -> Persistence.Codec: decode / encode
-Persistence.Storage -> External.File: explicit read / save only
-Persistence.Codec -> Domain.Factory: construct imported shapes
-Persistence.Codec -> Domain.Document: build temporary document / serialize
-Domain.Document -> Domain.Shapes: owns shapes by ID
-Domain.Factory -> Domain.Shapes: construct
-
-# Allowed module dependencies: Presentation -> Application;
-# Application -> Domain and Persistence; Persistence -> Domain.
-# Domain must not import Presentation, Application, or Persistence.
-# XML element values in Domain are data, not filesystem/codec dependencies.
-
-# Arrows show responsibility/use, not a strict module import DAG.
-# Domain (Document + shapes) has no dependency on CLI or filesystem code.
-# Document actions update Session through their execution context.
-# Successful init/read/save/canvas resize clear history and block undo/redo.
-# The next successful edit unblocks history; failed actions change no state.
-
-# Undo calls action.Revert; redo calls action.Execute. No document snapshots.
+# Command and Session depend only on the Action contract, never concrete action classes.
+# All command mapping and concrete action construction is private to the parser.
+# Cli handles input/help/parse errors; main executes commands and reports execution errors.
+# Sessions have concrete fixed resources; no generic context or specialization layers.

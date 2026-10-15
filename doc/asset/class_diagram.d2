@@ -1,176 +1,197 @@
 direction: down
-
-Presentation: "Presentation / cli" {
+Main: "main.ts" {
+  Loop: "currentSession: Session | null\nnextCommand -> Execute -> retain session"
+}
+Cli: "Cli" {
   style.fill: "#eaf2ff"
-
-  Cli: {
+  IO: "Cli" {
     shape: class
-    Run(): void
-    ExecuteLine(line): "String[]"
+    -reader: Interface
+    -lines: "AsyncIterator<string>"
+    -output: Writable
+    -closed: boolean
+    nextCommand(): "Promise<Command | null>"
+    print(message): void
+    printError(error): void
+    close(): void
   }
-
-  CommandParser: {
-    shape: class
-    Parse(line): Action
-  }
-
+  Parser: "parseCommand / tokenize\nprivate definitions map\nconstructs concrete actions"
 }
-
-Application: "Application / application" {
-  style.fill: "#fff4df"
-
-  Session: {
+Command: "Command" {
+  style.fill: "#eaf2ff"
+  Contract: "Command (interface)" {
     shape: class
-    -active_document: "Document?"
-    -active_file_path: "String?"
-    -action_history: "EditAction[]"
-    -action_cursor: int
-    -history_blocked: boolean
-    Execute(action): ActionResult
-    Undo(): ActionResult
-    Redo(): ActionResult
-    ReplaceDocument(document, path): void
+    Execute(nullableSession, storage): "session + output"
   }
-
-  Action: "Action (interface)" {
+  Delegate: "ActionCommand (abstract)" {
     shape: class
-    HistoryPolicy(): "edit | barrier | preserve | control"
-    Execute(session): ActionResult
+    -action: Action
+    Execute(nullableSession, storage): "session + output"
   }
-
-  EditAction: "EditAction (abstract)" {
-    shape: class
-    Execute(session): ActionResult
-    Revert(session): ActionResult
-  }
-
-  DocumentAction: "Document actions\nInitAction / ReadAction / SaveAction / ResizeCanvasAction"
-
-  DisplayAction: "Display actions\nTreeAction / ShowAction / HelpAction / QueryCanvasAction"
-
-  HistoryAction: "History actions\nUndoAction / RedoAction\ndelegate to Session; never recorded"
-
-  Edits: "Concrete edit actions\nCreate / Delete / Move / Scale / Set\nGroup / Ungroup / AddTo / Front / Back"
-
-}
-
-Domain: "Domain / domain" {
-  style.fill: "#eaf7ee"
-
-  Document: {
+  Wrapper: "SessionCommand"
+  Init: "InitCommand" {
     shape: class
     -width: number
     -height: number
-    -shapes: "Map<ShapeId, SvgShape>"
-    -root_children: "ShapeId[] (ordered)"
-    Find(id): SvgShape
-    Insert(shape, parentId, index): void
-    DeleteSubtree(id): void
-    Reparent(id, parentId, index): void
-    Group(newId, memberIds): void
-    Ungroup(id): void
-    Reorder(id, position): void
-    Resize(width, height): void
-    RemoveSubtree(id): RemovedSubtree
-    RestoreSubtree(removed): void
-    RestorePlacements(placements): void
+    Execute(nullableSession, storage): "new session + output"
   }
-
-  SvgShape: "SvgShape (abstract)" {
+  Read: "ReadCommand" {
     shape: class
-    -id: "ShapeId (immutable)"
-    -parent_id: "ShapeId? (null = document root)"
-    -style: "optional fill / stroke / stroke-width"
-    Move(dx, dy): void
-    Scale(factor): void
-    SetAttribute(name, value): void
-    Describe(): ShapeDescription
-    ToSvgElement(): XmlElement
+    -path: string
+    Execute(nullableSession, storage): "new session + output"
   }
-
-  Leaves: "Leaf shape classes\nRect / Circle / Ellipse / Line / Text\nprivate geometry; Text owns text content\npolymorphic geometry and attribute validation"
-
+}
+Session: "Session" {
+  style.fill: "#fff4df"
+  State: "Session" {
+    shape: class
+    graph: "readonly Graph"
+    document: "readonly Document"
+    -history: "ReversibleAction[]"
+    -cursor: number
+    -blocked: boolean
+    Execute(action): "string[]"
+    Undo(): "string[]"
+    Redo(): "string[]"
+  }
+}
+Action: "Action" {
+  style.fill: "#fff4df"
+  Contract: "Action (interface)" {
+    shape: class
+    historyPolicy: "edit | barrier | preserve | control"
+    Execute(session): "string[]"
+  }
+  Reversible: "ReversibleAction (interface)" {
+    shape: class
+    Revert(session): "string[]"
+  }
+  Edit: "EditAction (abstract)" {
+    shape: class
+    Execute(session): "string[]"
+    Revert(session): "string[]"
+  }
+  Edits: "Create / Delete / Move / Scale / Set\nGroup / Ungroup / AddTo / Front / Back"
+  Others: "Save / ResizeCanvas / QueryCanvas\nTree / Show / Undo / Redo"
+}
+Graph: "Graph" {
+  style.fill: "#eaf7ee"
+  Model: "Graph" {
+    shape: class
+    -shapes: "Map<string, SvgShape>"
+    -roots: "string[] (ordered)"
+    -canvasWidth: number
+    -canvasHeight: number
+    find(id): SvgShape
+    insert(shape, parent, index): void
+    reparent(id, parent, index): void
+    group(id, members): void
+    ungroup(id): void
+  }
+  Base: "SvgShape (abstract)" {
+    shape: class
+    id: "readonly string"
+    -parent: "string?"
+    -config: ShapeConfig
+    -element: XmlElement
+    move(dx, dy): void
+    scale(factor): void
+    applyAttributes(attrs): "previous ShapeAttrs"
+    restoreAttributes(attrs): void
+    toSvgElement(): XmlElement
+  }
   Group: {
     shape: class
-    -children: "ShapeId[] (ordered)"
-    -document: "Document (resolve child IDs)"
-    Move(dx, dy): void
-    Scale(factor): void
-    SetAttribute(name, value): void
+    -children: "string[] (ordered)"
+    -graph: Graph
+    move(dx, dy): void
+    scale(factor): void
   }
-
-  ShapeFactory: {
+  Leaves: "Rect / Circle / Ellipse / Line / Text"
+  Config: "ShapeConfig (abstract)" {
     shape: class
-    Create(type, id, params): SvgShape
-    FromSvgElement(element): SvgShape
+    attributes(): "readonly ShapeAttr[]"
+    resolved(): ShapeConfig
+    withAttributes(attrs): ShapeConfig
+  }
+  Configs: "RectConfig / CircleConfig / EllipseConfig\nLineConfig / TextConfig / GroupConfig"
+  Attr: "ShapeAttr (abstract)" {
+    shape: class
+    name: AttributeName
+    value: "number | string | null"
+  }
+  Attrs: "NumberAttr / StringAttr\nimmutable typed values"
+  Xml: "XmlElement" {
+    shape: class
+    -parent: "XmlElement?"
+    revision: number
+    serializedRevision: number
+    -cached: string
+    update(attrs, content): void
+    serialize(indent): string
   }
 
 }
-
-Persistence: "Persistence / persistence" {
+Document: "Document" {
   style.fill: "#f2edff"
-
-  SvgStorage: {
+  File: "Document" {
     shape: class
-    Read(path): ImportResult
-    Save(document, path): void
+    -filePath: "string?"
+    -storage: DocumentStore
+    save(graph, path): void
   }
-
-  SvgCodec: {
+  Store: "DocumentStore (interface)" {
     shape: class
-    Decode(xml): ImportResult
-    Encode(document): String
+    read(path): "graph + warnings"
+    save(graph, path): void
   }
-
-  ImportResult: {
-    shape: class
-    document: Document
-    warnings: "String[]"
-  }
-
 }
+Main.Loop -> Document.Store: supplies to Execute
+Main.Loop -> Cli.IO: nextCommand
+Main.Loop -> Command.Contract: Execute
+Cli.IO -> Cli.Parser: parse
+Cli.Parser -> Command.Wrapper: constructs
+Cli.Parser -> Command.Init: constructs
+Cli.Parser -> Command.Read: constructs
+Cli.Parser -> Graph.Configs: parses creation inputs
+Cli.Parser -> Graph.Attrs: parses set inputs
+Cli.Parser -> Action.Edits: constructs
+Cli.Parser -> Action.Others: constructs
+Command.Delegate -> Command.Contract: implements
+Command.Wrapper -> Command.Delegate: extends
+Command.Init -> Command.Contract: implements
+Command.Read -> Command.Contract: implements
+Command.Delegate -> Action.Contract: holds interface
+Command.Delegate -> Session.State: Execute(action)
+Command.Init -> Session.State: creates
+Command.Read -> Session.State: creates
+Command.Init -> Graph.Model: creates
+Command.Init -> Document.File: creates
+Command.Read -> Document.Store: reads first
+Session.State -> Graph.Model: fixed reference
+Session.State -> Document.File: fixed reference
+Session.State -> Action.Reversible: history
+Action.Reversible -> Action.Contract: extends
+Action.Edit -> Action.Reversible: implements
+Action.Edits -> Action.Edit: extends
+Action.Others -> Action.Contract: implements
+Action.Contract -> Session.State: Execute parameter
+Action.Edits -> Graph.Model: mutates
+Graph.Model -> Graph.Base: owns by ID
+Graph.Group -> Graph.Base: extends
+Graph.Leaves -> Graph.Base: extend
+Graph.Group -> Graph.Model: resolves IDs
+Document.File -> Document.Store: delegates
 
-# Fully qualified edges make cross-boundary dependencies explicit.
-Presentation.Cli -> Presentation.CommandParser: parse
-Presentation.Cli -> Application.Session: execute
-Presentation.CommandParser -> Application.Action: construct
-Application.Session -> Application.Action: invoke
-Application.Session -> Application.EditAction: history entries
-Application.Session -> Domain.Document: owns
-Application.EditAction -> Application.Action: implements
-Application.DocumentAction -> Application.Action: implements
-Application.DisplayAction -> Application.Action: implements
-Application.HistoryAction -> Application.Action: implements
-Application.Edits -> Application.EditAction: extends
-Domain.Document -> Domain.SvgShape: owns by ID
-Domain.Group -> Domain.SvgShape: extends
-Domain.Leaves -> Domain.SvgShape: extend
-Domain.Group -> Domain.Document: resolve child IDs
-Application.Edits -> Domain.ShapeFactory: create
-Domain.ShapeFactory -> Domain.SvgShape: construct
-Application.DocumentAction -> Persistence.SvgStorage: read / save
-Persistence.SvgStorage -> Persistence.SvgCodec: decode / encode
-Persistence.SvgCodec -> Domain.ShapeFactory: import
-Persistence.SvgCodec -> Persistence.ImportResult: temporary validated document
-Persistence.SvgCodec -> Domain.SvgShape: polymorphic serialization
+# No Session/Command/Action type parameters or specialization aliases.
+# Command imports only the Action interface; concrete action construction is in the parser.
+# Help is consumed by Cli. EOF alone produces null from nextCommand.
 
-# Allowed module dependencies: Presentation -> Application;
-# Application -> Domain and Persistence; Persistence -> Domain.
-# Domain must not import Presentation, Application, or Persistence.
-# XML element values in Domain are data, not filesystem/codec dependencies.
-
-# Each concrete action and shape is a separate class/file; family boxes are shorthand.
-# All model fields are encapsulated; structural mutation is controlled by Document.
-# Document enforces unique IDs, valid parents, acyclic edges and sibling order.
-# Group move/scale resolve children and recurse; scale changes position and size.
-# Group set changes its own allowed SVG attributes, preserving SVG inheritance.
-# Each concrete EditAction owns its inverse data: old attributes, placements, or a removed subtree.
-# Undo calls Revert; redo calls Execute again. The active document is not replaced.
-# Geometry actions retain prior numeric values to avoid floating-point inverse drift.
-# Cursor is the index of the next action to redo, in [0, history.length].
-# Undo/redo move the cursor only after success. New successful edits truncate redo.
-# Barrier policy: successful init/read/save/resize clear history and set blocked.
-# Successful edits unblock; display actions preserve history; failures preserve all state.
-# Save retains the active document. Read/init replace it only after success.
-# Import reserves explicit IDs before assigning missing IDs and returns warnings.
-# Parser command-name and factory type-name dispatch are pending refactoring.
+Graph.Base -> Graph.Config: owns authoritative state
+Graph.Base -> Graph.Xml: owns derived XML
+Graph.Model -> Graph.Xml: owns root XML
+Graph.Configs -> Graph.Config: extends
+Graph.Config -> Graph.Attr: composed of
+Graph.Attrs -> Graph.Attr: extends
+Action.Edits -> Graph.Config: CreateAction input
+Action.Edits -> Graph.Attr: SetAction input and inverse values
