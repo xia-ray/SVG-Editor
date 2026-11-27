@@ -1,0 +1,12 @@
+# Directory contents must remain fixed; keep SVG outputs and logs elsewhere.
+dir
+help
+init
+create g scene
+create box n 1 2 160 60 "title" in scene
+stats
+set n label "updated title"
+undo
+redo
+tree
+dir

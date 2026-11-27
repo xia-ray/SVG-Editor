@@ -1,3 +1,4 @@
+import { createBuiltinRegistry } from '../src/Command/createBuiltinRegistry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Graph } from '../src/Graph/Graph.js';
@@ -11,17 +12,20 @@ import { LineConfig } from '../src/Graph/LineConfig.js';
 import { TextConfig } from '../src/Graph/TextConfig.js';
 import { GroupConfig } from '../src/Graph/GroupConfig.js';
 import { XmlElement } from '../src/Graph/XmlElement.js';
-import { createShape } from '../src/Graph/ShapeFactory.js';
+import { createShape } from './builtins.js';
 import { Session } from '../src/Session/Session.js';
 import { Document } from '../src/Document/Document.js';
 import { CreateAction } from '../src/Action/CreateAction.js';
 import { SetAction } from '../src/Action/SetAction.js';
-import { parseCommand } from '../src/Cli/parseCommand.js';
-import { encodeSvg, decodeSvg } from '../src/Document/SvgCodec.js';
-import { readSvg, saveSvg } from '../src/Document/SvgStorage.js';
+import { parseCommand } from './builtins.js';
+import { encodeSvg } from '../src/Document/SvgCodec.js';
+import { decodeSvg } from './builtins.js';
+import { saveSvg } from '../src/Document/SvgStorage.js';
+import { readSvg } from './builtins.js';
 
 const storage = { read: readSvg, save: saveSvg };
-const session = () => new Session(new Graph(), new Document(undefined, storage));
+const session = () =>
+  new Session(new Graph(), new Document(undefined, storage), createBuiltinRegistry());
 
 test('configs compose typed nullable attributes and creation resolves defaults for every shape', () => {
   const configs = [

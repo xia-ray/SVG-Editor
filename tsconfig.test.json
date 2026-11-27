@@ -4,5 +4,10 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "plugins/**/*.ts",
+    "extensions/svg-tools/src/SvgOutlineParser.ts"
+  ]
 }

@@ -1,0 +1,1197 @@
+{
+  "method": "Physical source lines, excluding trailing blank lines. Complexity: one per implemented function plus branch/loop/catch/conditional/logical operator; TypeScript ESTree parser bundled with Prettier, same policy for both revisions. CLI src and plugin packages only; excludes tests, VSCode, dependencies and generated output.",
+  "baseline": {
+    "ref": "final",
+    "commit": "441d923debf68cbdb223956228ddf5d9a841026d",
+    "totals": {
+      "core": {
+        "files": 61,
+        "lines": 2046,
+        "complexity": 536
+      },
+      "assembly": {
+        "files": 1,
+        "lines": 38,
+        "complexity": 7
+      },
+      "plugin": {
+        "files": 0,
+        "lines": 0,
+        "complexity": 0
+      }
+    },
+    "inventory": [
+      {
+        "path": "src/Action/Action.ts",
+        "category": "core",
+        "lines": 17,
+        "complexity": 3,
+        "responsibility": "src/Action functions / contracts"
+      },
+      {
+        "path": "src/Action/AddToAction.ts",
+        "category": "core",
+        "lines": 25,
+        "complexity": 3,
+        "responsibility": "AddToAction"
+      },
+      {
+        "path": "src/Action/BackAction.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "BackAction"
+      },
+      {
+        "path": "src/Action/CreateAction.ts",
+        "category": "core",
+        "lines": 29,
+        "complexity": 5,
+        "responsibility": "CreateAction"
+      },
+      {
+        "path": "src/Action/DeleteAction.ts",
+        "category": "core",
+        "lines": 22,
+        "complexity": 4,
+        "responsibility": "DeleteAction"
+      },
+      {
+        "path": "src/Action/EditAction.ts",
+        "category": "core",
+        "lines": 8,
+        "complexity": 0,
+        "responsibility": "EditAction"
+      },
+      {
+        "path": "src/Action/FrontAction.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "FrontAction"
+      },
+      {
+        "path": "src/Action/GeometryAction.ts",
+        "category": "core",
+        "lines": 33,
+        "complexity": 7,
+        "responsibility": "GeometryAction"
+      },
+      {
+        "path": "src/Action/GroupAction.ts",
+        "category": "core",
+        "lines": 27,
+        "complexity": 5,
+        "responsibility": "GroupAction"
+      },
+      {
+        "path": "src/Action/MoveAction.ts",
+        "category": "core",
+        "lines": 18,
+        "complexity": 3,
+        "responsibility": "MoveAction"
+      },
+      {
+        "path": "src/Action/OrderAction.ts",
+        "category": "core",
+        "lines": 23,
+        "complexity": 4,
+        "responsibility": "OrderAction"
+      },
+      {
+        "path": "src/Action/QueryCanvasAction.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 1,
+        "responsibility": "QueryCanvasAction"
+      },
+      {
+        "path": "src/Action/RedoAction.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 1,
+        "responsibility": "RedoAction"
+      },
+      {
+        "path": "src/Action/ResizeCanvasAction.ts",
+        "category": "core",
+        "lines": 14,
+        "complexity": 2,
+        "responsibility": "ResizeCanvasAction"
+      },
+      {
+        "path": "src/Action/SaveAction.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 2,
+        "responsibility": "SaveAction"
+      },
+      {
+        "path": "src/Action/ScaleAction.ts",
+        "category": "core",
+        "lines": 17,
+        "complexity": 3,
+        "responsibility": "ScaleAction"
+      },
+      {
+        "path": "src/Action/SetAction.ts",
+        "category": "core",
+        "lines": 30,
+        "complexity": 6,
+        "responsibility": "SetAction"
+      },
+      {
+        "path": "src/Action/ShowAction.ts",
+        "category": "core",
+        "lines": 10,
+        "complexity": 2,
+        "responsibility": "ShowAction"
+      },
+      {
+        "path": "src/Action/TreeAction.ts",
+        "category": "core",
+        "lines": 10,
+        "complexity": 2,
+        "responsibility": "TreeAction"
+      },
+      {
+        "path": "src/Action/UndoAction.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 1,
+        "responsibility": "UndoAction"
+      },
+      {
+        "path": "src/Action/UngroupAction.ts",
+        "category": "core",
+        "lines": 30,
+        "complexity": 4,
+        "responsibility": "UngroupAction"
+      },
+      {
+        "path": "src/Command/ActionCommand.ts",
+        "category": "core",
+        "lines": 15,
+        "complexity": 3,
+        "responsibility": "ActionCommand"
+      },
+      {
+        "path": "src/Command/Command.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 0,
+        "responsibility": "src/Command functions / contracts"
+      },
+      {
+        "path": "src/Command/InitCommand.ts",
+        "category": "core",
+        "lines": 23,
+        "complexity": 2,
+        "responsibility": "InitCommand"
+      },
+      {
+        "path": "src/Command/ReadCommand.ts",
+        "category": "core",
+        "lines": 19,
+        "complexity": 2,
+        "responsibility": "ReadCommand"
+      },
+      {
+        "path": "src/Command/SessionCommand.ts",
+        "category": "core",
+        "lines": 3,
+        "complexity": 0,
+        "responsibility": "SessionCommand"
+      },
+      {
+        "path": "src/Document/Document.ts",
+        "category": "core",
+        "lines": 18,
+        "complexity": 4,
+        "responsibility": "Document"
+      },
+      {
+        "path": "src/Document/DocumentStore.ts",
+        "category": "core",
+        "lines": 6,
+        "complexity": 0,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Document/ImportResult.ts",
+        "category": "core",
+        "lines": 6,
+        "complexity": 0,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Document/SvgCodec.ts",
+        "category": "core",
+        "lines": 95,
+        "complexity": 43,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Document/SvgStorage.ts",
+        "category": "core",
+        "lines": 32,
+        "complexity": 5,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Graph/CircleConfig.ts",
+        "category": "core",
+        "lines": 30,
+        "complexity": 6,
+        "responsibility": "CircleConfig"
+      },
+      {
+        "path": "src/Graph/EllipseConfig.ts",
+        "category": "core",
+        "lines": 39,
+        "complexity": 7,
+        "responsibility": "EllipseConfig"
+      },
+      {
+        "path": "src/Graph/Graph.ts",
+        "category": "core",
+        "lines": 270,
+        "complexity": 97,
+        "responsibility": "Graph"
+      },
+      {
+        "path": "src/Graph/GroupConfig.ts",
+        "category": "core",
+        "lines": 21,
+        "complexity": 3,
+        "responsibility": "GroupConfig"
+      },
+      {
+        "path": "src/Graph/LineConfig.ts",
+        "category": "core",
+        "lines": 39,
+        "complexity": 7,
+        "responsibility": "LineConfig"
+      },
+      {
+        "path": "src/Graph/NumberAttr.ts",
+        "category": "core",
+        "lines": 12,
+        "complexity": 1,
+        "responsibility": "NumberAttr"
+      },
+      {
+        "path": "src/Graph/Placement.ts",
+        "category": "core",
+        "lines": 5,
+        "complexity": 0,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/RectConfig.ts",
+        "category": "core",
+        "lines": 39,
+        "complexity": 7,
+        "responsibility": "RectConfig"
+      },
+      {
+        "path": "src/Graph/RemovedSubtree.ts",
+        "category": "core",
+        "lines": 6,
+        "complexity": 0,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/Shape/Circle.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "Circle"
+      },
+      {
+        "path": "src/Graph/Shape/Ellipse.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "Ellipse"
+      },
+      {
+        "path": "src/Graph/Shape/Group.ts",
+        "category": "core",
+        "lines": 47,
+        "complexity": 14,
+        "responsibility": "Group"
+      },
+      {
+        "path": "src/Graph/Shape/Line.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 2,
+        "responsibility": "Line"
+      },
+      {
+        "path": "src/Graph/Shape/Rect.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 2,
+        "responsibility": "Rect"
+      },
+      {
+        "path": "src/Graph/Shape/SvgShape.ts",
+        "category": "core",
+        "lines": 127,
+        "complexity": 39,
+        "responsibility": "SvgShape"
+      },
+      {
+        "path": "src/Graph/Shape/Text.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 2,
+        "responsibility": "Text"
+      },
+      {
+        "path": "src/Graph/ShapeAttr.ts",
+        "category": "core",
+        "lines": 8,
+        "complexity": 0,
+        "responsibility": "ShapeAttr"
+      },
+      {
+        "path": "src/Graph/ShapeConfig.ts",
+        "category": "core",
+        "lines": 122,
+        "complexity": 47,
+        "responsibility": "ShapeConfig"
+      },
+      {
+        "path": "src/Graph/ShapeFactory.ts",
+        "category": "core",
+        "lines": 77,
+        "complexity": 20,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/StringAttr.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 1,
+        "responsibility": "StringAttr"
+      },
+      {
+        "path": "src/Graph/TextConfig.ts",
+        "category": "core",
+        "lines": 33,
+        "complexity": 7,
+        "responsibility": "TextConfig"
+      },
+      {
+        "path": "src/Graph/XmlElement.ts",
+        "category": "core",
+        "lines": 88,
+        "complexity": 33,
+        "responsibility": "XmlElement"
+      },
+      {
+        "path": "src/Graph/validation.ts",
+        "category": "core",
+        "lines": 19,
+        "complexity": 9,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Session/Session.ts",
+        "category": "core",
+        "lines": 57,
+        "complexity": 15,
+        "responsibility": "Session"
+      },
+      {
+        "path": "src/cli/Cli.ts",
+        "category": "core",
+        "lines": 61,
+        "complexity": 17,
+        "responsibility": "Cli"
+      },
+      {
+        "path": "src/cli/CommandArgument.ts",
+        "category": "core",
+        "lines": 5,
+        "complexity": 0,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/arguments.ts",
+        "category": "core",
+        "lines": 15,
+        "complexity": 6,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/parseCommand.ts",
+        "category": "core",
+        "lines": 192,
+        "complexity": 34,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/shapeArguments.ts",
+        "category": "core",
+        "lines": 52,
+        "complexity": 25,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/tokenize.ts",
+        "category": "core",
+        "lines": 33,
+        "complexity": 14,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/main.ts",
+        "category": "assembly",
+        "lines": 38,
+        "complexity": 7,
+        "responsibility": "src functions / contracts"
+      }
+    ]
+  },
+  "current": {
+    "ref": "WORKTREE",
+    "commit": "93866a62ae86c412e15face45d1e0b4ed163b1cb + working changes",
+    "totals": {
+      "core": {
+        "files": 77,
+        "lines": 2448,
+        "complexity": 624
+      },
+      "assembly": {
+        "files": 5,
+        "lines": 316,
+        "complexity": 91
+      },
+      "plugin": {
+        "files": 20,
+        "lines": 631,
+        "complexity": 140
+      }
+    },
+    "inventory": [
+      {
+        "path": "plugins/dir/DirCommand.ts",
+        "category": "plugin",
+        "lines": 36,
+        "complexity": 13,
+        "responsibility": "DirCommand"
+      },
+      {
+        "path": "plugins/dir/DirPlugin.ts",
+        "category": "plugin",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "DirPlugin"
+      },
+      {
+        "path": "plugins/dir/index.ts",
+        "category": "plugin",
+        "lines": 2,
+        "complexity": 0,
+        "responsibility": "plugins/dir functions / contracts"
+      },
+      {
+        "path": "plugins/modified-star/ModifiedStar.ts",
+        "category": "plugin",
+        "lines": 22,
+        "complexity": 7,
+        "responsibility": "ModifiedStar"
+      },
+      {
+        "path": "plugins/modified-star/ModifiedStarPlugin.ts",
+        "category": "plugin",
+        "lines": 9,
+        "complexity": 2,
+        "responsibility": "ModifiedStarPlugin"
+      },
+      {
+        "path": "plugins/modified-star/index.ts",
+        "category": "plugin",
+        "lines": 2,
+        "complexity": 0,
+        "responsibility": "plugins/modified-star functions / contracts"
+      },
+      {
+        "path": "plugins/shape-box/BoxAttributes.ts",
+        "category": "plugin",
+        "lines": 24,
+        "complexity": 6,
+        "responsibility": "BoxAttributes"
+      },
+      {
+        "path": "plugins/shape-box/BoxConfig.ts",
+        "category": "plugin",
+        "lines": 26,
+        "complexity": 6,
+        "responsibility": "BoxConfig"
+      },
+      {
+        "path": "plugins/shape-box/BoxPlugin.ts",
+        "category": "plugin",
+        "lines": 22,
+        "complexity": 6,
+        "responsibility": "BoxPlugin"
+      },
+      {
+        "path": "plugins/shape-box/BoxProvider.ts",
+        "category": "plugin",
+        "lines": 60,
+        "complexity": 9,
+        "responsibility": "BoxProvider"
+      },
+      {
+        "path": "plugins/shape-box/BoxShape.ts",
+        "category": "plugin",
+        "lines": 31,
+        "complexity": 15,
+        "responsibility": "BoxShape"
+      },
+      {
+        "path": "plugins/shape-box/BoxTypeLabel.ts",
+        "category": "plugin",
+        "lines": 7,
+        "complexity": 2,
+        "responsibility": "BoxTypeLabel"
+      },
+      {
+        "path": "plugins/shape-box/index.ts",
+        "category": "plugin",
+        "lines": 2,
+        "complexity": 0,
+        "responsibility": "plugins/shape-box functions / contracts"
+      },
+      {
+        "path": "plugins/stats/StatsCommand.ts",
+        "category": "plugin",
+        "lines": 29,
+        "complexity": 8,
+        "responsibility": "StatsCommand"
+      },
+      {
+        "path": "plugins/stats/StatsPlugin.ts",
+        "category": "plugin",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "StatsPlugin"
+      },
+      {
+        "path": "plugins/stats/index.ts",
+        "category": "plugin",
+        "lines": 2,
+        "complexity": 0,
+        "responsibility": "plugins/stats functions / contracts"
+      },
+      {
+        "path": "src/Action/Action.ts",
+        "category": "core",
+        "lines": 17,
+        "complexity": 3,
+        "responsibility": "src/Action functions / contracts"
+      },
+      {
+        "path": "src/Action/AddToAction.ts",
+        "category": "core",
+        "lines": 27,
+        "complexity": 3,
+        "responsibility": "AddToAction"
+      },
+      {
+        "path": "src/Action/BackAction.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "BackAction"
+      },
+      {
+        "path": "src/Action/ChangePlanBuilder.ts",
+        "category": "core",
+        "lines": 31,
+        "complexity": 7,
+        "responsibility": "ChangePlanBuilder"
+      },
+      {
+        "path": "src/Action/CreateAction.ts",
+        "category": "core",
+        "lines": 30,
+        "complexity": 6,
+        "responsibility": "CreateAction"
+      },
+      {
+        "path": "src/Action/DeleteAction.ts",
+        "category": "core",
+        "lines": 22,
+        "complexity": 4,
+        "responsibility": "DeleteAction"
+      },
+      {
+        "path": "src/Action/EditAction.ts",
+        "category": "core",
+        "lines": 8,
+        "complexity": 0,
+        "responsibility": "EditAction"
+      },
+      {
+        "path": "src/Action/FrontAction.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "FrontAction"
+      },
+      {
+        "path": "src/Action/GeometryAction.ts",
+        "category": "core",
+        "lines": 43,
+        "complexity": 9,
+        "responsibility": "GeometryAction"
+      },
+      {
+        "path": "src/Action/GroupAction.ts",
+        "category": "core",
+        "lines": 25,
+        "complexity": 4,
+        "responsibility": "GroupAction"
+      },
+      {
+        "path": "src/Action/MoveAction.ts",
+        "category": "core",
+        "lines": 21,
+        "complexity": 4,
+        "responsibility": "MoveAction"
+      },
+      {
+        "path": "src/Action/OrderAction.ts",
+        "category": "core",
+        "lines": 26,
+        "complexity": 4,
+        "responsibility": "OrderAction"
+      },
+      {
+        "path": "src/Action/PreparedChange.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 3,
+        "responsibility": "PreparedChange"
+      },
+      {
+        "path": "src/Action/QueryCanvasAction.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 1,
+        "responsibility": "QueryCanvasAction"
+      },
+      {
+        "path": "src/Action/RedoAction.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 1,
+        "responsibility": "RedoAction"
+      },
+      {
+        "path": "src/Action/ResizeCanvasAction.ts",
+        "category": "core",
+        "lines": 14,
+        "complexity": 2,
+        "responsibility": "ResizeCanvasAction"
+      },
+      {
+        "path": "src/Action/SaveAction.ts",
+        "category": "core",
+        "lines": 12,
+        "complexity": 2,
+        "responsibility": "SaveAction"
+      },
+      {
+        "path": "src/Action/ScaleAction.ts",
+        "category": "core",
+        "lines": 20,
+        "complexity": 4,
+        "responsibility": "ScaleAction"
+      },
+      {
+        "path": "src/Action/SetAction.ts",
+        "category": "core",
+        "lines": 61,
+        "complexity": 14,
+        "responsibility": "SetAction"
+      },
+      {
+        "path": "src/Action/ShowAction.ts",
+        "category": "core",
+        "lines": 10,
+        "complexity": 2,
+        "responsibility": "ShowAction"
+      },
+      {
+        "path": "src/Action/TreeAction.ts",
+        "category": "core",
+        "lines": 13,
+        "complexity": 2,
+        "responsibility": "TreeAction"
+      },
+      {
+        "path": "src/Action/UndoAction.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 1,
+        "responsibility": "UndoAction"
+      },
+      {
+        "path": "src/Action/UngroupAction.ts",
+        "category": "core",
+        "lines": 29,
+        "complexity": 3,
+        "responsibility": "UngroupAction"
+      },
+      {
+        "path": "src/Command/ActionCommand.ts",
+        "category": "core",
+        "lines": 15,
+        "complexity": 3,
+        "responsibility": "ActionCommand"
+      },
+      {
+        "path": "src/Command/BuiltinCommands.ts",
+        "category": "plugin",
+        "lines": 195,
+        "complexity": 31,
+        "responsibility": "src/Command functions / contracts"
+      },
+      {
+        "path": "src/Command/Command.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 0,
+        "responsibility": "src/Command functions / contracts"
+      },
+      {
+        "path": "src/Command/CommandDefinition.ts",
+        "category": "plugin",
+        "lines": 19,
+        "complexity": 3,
+        "responsibility": "CommandDefinition"
+      },
+      {
+        "path": "src/Command/InitCommand.ts",
+        "category": "core",
+        "lines": 25,
+        "complexity": 2,
+        "responsibility": "InitCommand"
+      },
+      {
+        "path": "src/Command/QueryCommand.ts",
+        "category": "core",
+        "lines": 15,
+        "complexity": 5,
+        "responsibility": "QueryCommand"
+      },
+      {
+        "path": "src/Command/ReadCommand.ts",
+        "category": "core",
+        "lines": 23,
+        "complexity": 2,
+        "responsibility": "ReadCommand"
+      },
+      {
+        "path": "src/Command/SessionCommand.ts",
+        "category": "core",
+        "lines": 3,
+        "complexity": 0,
+        "responsibility": "SessionCommand"
+      },
+      {
+        "path": "src/Command/createBuiltinRegistry.ts",
+        "category": "core",
+        "lines": 8,
+        "complexity": 1,
+        "responsibility": "src/Command functions / contracts"
+      },
+      {
+        "path": "src/Document/Document.ts",
+        "category": "core",
+        "lines": 18,
+        "complexity": 4,
+        "responsibility": "Document"
+      },
+      {
+        "path": "src/Document/DocumentStore.ts",
+        "category": "core",
+        "lines": 6,
+        "complexity": 0,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Document/ImportResult.ts",
+        "category": "core",
+        "lines": 6,
+        "complexity": 0,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Document/SvgCodec.ts",
+        "category": "core",
+        "lines": 95,
+        "complexity": 42,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Document/SvgStorage.ts",
+        "category": "core",
+        "lines": 33,
+        "complexity": 5,
+        "responsibility": "src/Document functions / contracts"
+      },
+      {
+        "path": "src/Extension/AttributeHandler.ts",
+        "category": "core",
+        "lines": 18,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Extension/Command.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Extension/DirectoryReader.ts",
+        "category": "core",
+        "lines": 8,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Extension/ExtensionRegistry.ts",
+        "category": "core",
+        "lines": 92,
+        "complexity": 30,
+        "responsibility": "ExtensionRegistry"
+      },
+      {
+        "path": "src/Extension/ModelView.ts",
+        "category": "core",
+        "lines": 24,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Extension/Plugin.ts",
+        "category": "core",
+        "lines": 29,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Extension/ShapeProvider.ts",
+        "category": "core",
+        "lines": 21,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Extension/TreeDecorator.ts",
+        "category": "core",
+        "lines": 9,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Extension/index.ts",
+        "category": "core",
+        "lines": 23,
+        "complexity": 0,
+        "responsibility": "src/Extension functions / contracts"
+      },
+      {
+        "path": "src/Graph/BuiltinShapeProvider.ts",
+        "category": "plugin",
+        "lines": 70,
+        "complexity": 22,
+        "responsibility": "BuiltinShapeProvider"
+      },
+      {
+        "path": "src/Graph/BuiltinShapes.ts",
+        "category": "plugin",
+        "lines": 59,
+        "complexity": 8,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/CircleConfig.ts",
+        "category": "core",
+        "lines": 30,
+        "complexity": 6,
+        "responsibility": "CircleConfig"
+      },
+      {
+        "path": "src/Graph/EllipseConfig.ts",
+        "category": "core",
+        "lines": 39,
+        "complexity": 7,
+        "responsibility": "EllipseConfig"
+      },
+      {
+        "path": "src/Graph/Graph.ts",
+        "category": "core",
+        "lines": 404,
+        "complexity": 124,
+        "responsibility": "Graph"
+      },
+      {
+        "path": "src/Graph/GroupConfig.ts",
+        "category": "core",
+        "lines": 21,
+        "complexity": 3,
+        "responsibility": "GroupConfig"
+      },
+      {
+        "path": "src/Graph/LineConfig.ts",
+        "category": "core",
+        "lines": 39,
+        "complexity": 7,
+        "responsibility": "LineConfig"
+      },
+      {
+        "path": "src/Graph/NumberAttr.ts",
+        "category": "core",
+        "lines": 12,
+        "complexity": 1,
+        "responsibility": "NumberAttr"
+      },
+      {
+        "path": "src/Graph/Placement.ts",
+        "category": "core",
+        "lines": 5,
+        "complexity": 0,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/RectConfig.ts",
+        "category": "core",
+        "lines": 39,
+        "complexity": 7,
+        "responsibility": "RectConfig"
+      },
+      {
+        "path": "src/Graph/RemovedSubtree.ts",
+        "category": "core",
+        "lines": 6,
+        "complexity": 0,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/Shape/Circle.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "Circle"
+      },
+      {
+        "path": "src/Graph/Shape/ContainerShape.ts",
+        "category": "core",
+        "lines": 62,
+        "complexity": 23,
+        "responsibility": "ContainerShape"
+      },
+      {
+        "path": "src/Graph/Shape/Ellipse.ts",
+        "category": "core",
+        "lines": 7,
+        "complexity": 1,
+        "responsibility": "Ellipse"
+      },
+      {
+        "path": "src/Graph/Shape/Group.ts",
+        "category": "core",
+        "lines": 8,
+        "complexity": 1,
+        "responsibility": "Group"
+      },
+      {
+        "path": "src/Graph/Shape/Line.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 2,
+        "responsibility": "Line"
+      },
+      {
+        "path": "src/Graph/Shape/Rect.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 2,
+        "responsibility": "Rect"
+      },
+      {
+        "path": "src/Graph/Shape/SvgShape.ts",
+        "category": "core",
+        "lines": 182,
+        "complexity": 57,
+        "responsibility": "SvgShape"
+      },
+      {
+        "path": "src/Graph/Shape/Text.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 2,
+        "responsibility": "Text"
+      },
+      {
+        "path": "src/Graph/ShapeAttr.ts",
+        "category": "core",
+        "lines": 8,
+        "complexity": 0,
+        "responsibility": "ShapeAttr"
+      },
+      {
+        "path": "src/Graph/ShapeConfig.ts",
+        "category": "core",
+        "lines": 122,
+        "complexity": 47,
+        "responsibility": "ShapeConfig"
+      },
+      {
+        "path": "src/Graph/ShapeFactory.ts",
+        "category": "core",
+        "lines": 21,
+        "complexity": 6,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/StringAttr.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 1,
+        "responsibility": "StringAttr"
+      },
+      {
+        "path": "src/Graph/TextConfig.ts",
+        "category": "core",
+        "lines": 33,
+        "complexity": 7,
+        "responsibility": "TextConfig"
+      },
+      {
+        "path": "src/Graph/TreeRenderer.ts",
+        "category": "core",
+        "lines": 52,
+        "complexity": 20,
+        "responsibility": "TreeRenderer"
+      },
+      {
+        "path": "src/Graph/XmlElement.ts",
+        "category": "core",
+        "lines": 88,
+        "complexity": 33,
+        "responsibility": "XmlElement"
+      },
+      {
+        "path": "src/Graph/parseAttribute.ts",
+        "category": "core",
+        "lines": 34,
+        "complexity": 21,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Graph/validation.ts",
+        "category": "core",
+        "lines": 19,
+        "complexity": 9,
+        "responsibility": "src/Graph functions / contracts"
+      },
+      {
+        "path": "src/Plugin/NodeDirectoryReader.ts",
+        "category": "assembly",
+        "lines": 17,
+        "complexity": 5,
+        "responsibility": "NodeDirectoryReader"
+      },
+      {
+        "path": "src/Plugin/PluginHost.ts",
+        "category": "assembly",
+        "lines": 106,
+        "complexity": 37,
+        "responsibility": "PluginHost"
+      },
+      {
+        "path": "src/Plugin/PluginLoader.ts",
+        "category": "assembly",
+        "lines": 92,
+        "complexity": 27,
+        "responsibility": "PluginLoader"
+      },
+      {
+        "path": "src/Session/Session.ts",
+        "category": "core",
+        "lines": 65,
+        "complexity": 17,
+        "responsibility": "Session"
+      },
+      {
+        "path": "src/assemble.ts",
+        "category": "assembly",
+        "lines": 48,
+        "complexity": 6,
+        "responsibility": "src functions / contracts"
+      },
+      {
+        "path": "src/cli/Cli.ts",
+        "category": "core",
+        "lines": 63,
+        "complexity": 17,
+        "responsibility": "Cli"
+      },
+      {
+        "path": "src/cli/CommandArgument.ts",
+        "category": "core",
+        "lines": 5,
+        "complexity": 0,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/arguments.ts",
+        "category": "core",
+        "lines": 15,
+        "complexity": 6,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/parseCommand.ts",
+        "category": "core",
+        "lines": 28,
+        "complexity": 6,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/shapeArguments.ts",
+        "category": "core",
+        "lines": 11,
+        "complexity": 1,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/cli/tokenize.ts",
+        "category": "core",
+        "lines": 33,
+        "complexity": 14,
+        "responsibility": "src/cli functions / contracts"
+      },
+      {
+        "path": "src/main.ts",
+        "category": "assembly",
+        "lines": 53,
+        "complexity": 16,
+        "responsibility": "src functions / contracts"
+      }
+    ]
+  }
+}

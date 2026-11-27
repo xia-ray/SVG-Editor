@@ -1,10 +1,19 @@
 import { SvgShape } from './Shape/SvgShape.js';
+import { ContainerShape } from './Shape/ContainerShape.js';
 import { Group } from './Shape/Group.js';
+import { TreeRenderer } from './TreeRenderer.js';
 import { positiveNumber, validateId } from './validation.js';
 import { XmlElement } from './XmlElement.js';
+import type { DetachedSubtree } from '../Extension/ShapeProvider.js';
+import type { ModelView, ShapeView } from '../Extension/ModelView.js';
 import type { Placement } from './Placement.js';
 import type { RemovedSubtree } from './RemovedSubtree.js';
-/** Owns the canvas and ordered ID tree; all structural edits maintain lookup and parent invariants. */
+
+interface Structure {
+  shapes: Map<string, SvgShape>;
+  children: Map<string | null, string[]>;
+}
+/** Ordered ID tree. Structural edits prepare the complete affected topology before commit. */
 export class Graph {
   private readonly element = new XmlElement('svg', {});
   private shapes = new Map<string, SvgShape>();
@@ -34,48 +43,100 @@ export class Graph {
     if (!shape) throw new Error(`no such shape: ${id}`);
     return shape;
   }
-  container(id: string): Group {
+  container(id: string): ContainerShape {
     if (!this.has(id)) throw new Error(`no such container: ${id}`);
     const shape = this.find(id);
-    if (!(shape instanceof Group)) throw new Error(`not a container: ${id}`);
+    if (!(shape instanceof ContainerShape)) throw new Error(`not a container: ${id}`);
     return shape;
   }
   children(parentId: string | null): readonly string[] {
     return parentId === null ? [...this.roots] : this.container(parentId).childIds;
   }
-  private replaceChildren(parentId: string | null, ids: readonly string[]): void {
-    if (parentId === null) {
-      this.roots = [...ids];
-      this.syncXml();
-    } else this.container(parentId).replaceChildren(ids);
-  }
   assertNewId(id: string): void {
     validateId(id);
     if (this.has(id) || this.rootAttributes.id === id) throw new Error(`id already exists: ${id}`);
   }
-  /** Attach a new shape only after ID, parent and insertion-index validation. */
+  private structure(): Structure {
+    return {
+      shapes: new Map(this.shapes),
+      children: new Map([
+        [null, [...this.roots]],
+        ...[...this.shapes.values()]
+          .filter((shape) => shape.isContainer)
+          .map((shape): [string, string[]] => [shape.id, [...shape.childIds]]),
+      ]),
+    };
+  }
+  /** All policy/plugin calls and XML-node lookup happen before the first live write. */
+  private commitStructure(next: Structure): void {
+    const visited = new Set<string>();
+    const commits: (() => void)[] = [];
+    const visit = (id: string, parent: string | null): void => {
+      const shape = next.shapes.get(id);
+      if (!shape) throw new Error(`no such shape: ${id}`);
+      if (visited.has(id))
+        throw new Error(`cannot group a container into its own descendant: ${id}`);
+      visited.add(id);
+      const ids = next.children.get(id) ?? [];
+      if (shape instanceof ContainerShape) {
+        const children = ids.map((child) => {
+          const node = next.shapes.get(child);
+          if (!node) throw new Error(`no such shape: ${child}`);
+          return node;
+        });
+        shape.validateChildren(children);
+        ids.forEach((child) => visit(child, id));
+        commits.push(shape.prepareChildren(children, this));
+      } else if (ids.length) throw new Error(`not a container: ${id}`);
+      commits.push(shape.prepareParent(parent));
+    };
+    const roots = next.children.get(null)!;
+    roots.forEach((id) => visit(id, null));
+    if (visited.size !== next.shapes.size) throw new Error('invalid detached or cyclic structure');
+    const elements = roots.map((id) => next.shapes.get(id)!.toSvgElement());
+    const attrs = this.element.attributes();
+    this.shapes = next.shapes;
+    this.roots = roots;
+    commits.forEach((commit) => commit());
+    this.element.update(attrs, elements);
+  }
   insert(
     shape: SvgShape,
     parentId: string | null = null,
     index = this.children(parentId).length,
   ): void {
-    this.assertNewId(shape.id);
+    this.insertSubtree({ shape, children: [] }, parentId, index);
+  }
+  insertSubtree(
+    tree: DetachedSubtree,
+    parentId: string | null = null,
+    index = this.children(parentId).length,
+  ): void {
+    const next = this.structure();
     const siblings = [...this.children(parentId)];
-    if (shape.childIds.length) throw new Error('insert requires a detached empty container');
     if (!Number.isInteger(index) || index < 0 || index > siblings.length)
       throw new Error('invalid insertion index');
-    this.shapes.set(shape.id, shape);
-    shape.attachTo(parentId);
-    if (shape instanceof Group) shape.bind(this);
-    siblings.splice(index, 0, shape.id);
-    this.replaceChildren(parentId, siblings);
+    const collect = (node: DetachedSubtree): void => {
+      validateId(node.shape.id);
+      if (next.shapes.has(node.shape.id) || this.rootAttributes.id === node.shape.id)
+        throw new Error(`id already exists: ${node.shape.id}`);
+      if (node.shape.parentId !== null || node.shape.childIds.length)
+        throw new Error('subtree must be detached');
+      next.shapes.set(node.shape.id, node.shape);
+      next.children.set(
+        node.shape.id,
+        node.children.map((child) => child.shape.id),
+      );
+      node.children.forEach(collect);
+    };
+    collect(tree);
+    siblings.splice(index, 0, tree.shape.id);
+    next.children.set(parentId, siblings);
+    this.commitStructure(next);
   }
-  private detach(id: string): void {
+  placement(id: string): Placement {
     const shape = this.find(id);
-    this.replaceChildren(
-      shape.parentId,
-      this.children(shape.parentId).filter((child) => child !== id),
-    );
+    return { id, parentId: shape.parentId, index: this.children(shape.parentId).indexOf(id) };
   }
   private isAncestor(ancestor: string, id: string): boolean {
     let parent = this.find(id).parentId;
@@ -85,74 +146,117 @@ export class Graph {
     }
     return false;
   }
-  placement(id: string): Placement {
-    const shape = this.find(id);
-    return { id, parentId: shape.parentId, index: this.children(shape.parentId).indexOf(id) };
-  }
-  /** Validate the destination and reject cycles before detaching the old edge. */
   reparent(id: string, parentId: string | null, index?: number): void {
     const shape = this.find(id);
     this.children(parentId);
     if (parentId !== null && (id === parentId || this.isAncestor(id, parentId)))
       throw new Error(`cannot move a container into its own descendant: ${id}`);
-    const siblings = this.children(parentId).filter((child) => child !== id);
+    const next = this.structure();
+    next.children.set(
+      shape.parentId,
+      next.children.get(shape.parentId)!.filter((child) => child !== id),
+    );
+    const siblings = next.children.get(parentId)!;
     const target = index ?? siblings.length;
     if (!Number.isInteger(target) || target < 0 || target > siblings.length)
       throw new Error('invalid insertion index');
-    this.detach(id);
-    shape.attachTo(parentId);
     siblings.splice(target, 0, id);
-    this.replaceChildren(parentId, siblings);
+    this.commitStructure(next);
   }
-  /** Detach actual subtree objects and retain their original root placement for undo. */
   removeSubtree(id: string): RemovedSubtree {
     const placement = this.placement(id);
+    const next = this.structure();
     const nodes: SvgShape[] = [];
-    const collect = (node: SvgShape): void => {
-      nodes.push(node);
-      node.childIds.forEach((child) => collect(this.find(child)));
+    const collect = (id: string): void => {
+      const shape = this.find(id);
+      nodes.push(shape);
+      shape.childIds.forEach(collect);
+      next.shapes.delete(id);
+      next.children.delete(id);
     };
-    collect(this.find(id));
-    this.detach(id);
-    nodes.forEach((node) => this.shapes.delete(node.id));
+    collect(id);
+    next.children.set(
+      placement.parentId,
+      next.children.get(placement.parentId)!.filter((child) => child !== id),
+    );
+    this.commitStructure(next);
     return { placement, nodes };
   }
   deleteSubtree(id: string): void {
     this.removeSubtree(id);
   }
-  /** Restore objects removed by a prior edit; do not recreate or clone shapes. */
   restoreSubtree(removed: RemovedSubtree): void {
-    const { placement, nodes } = removed;
-    const siblings = [...this.children(placement.parentId)];
-    nodes.forEach((node) => this.assertNewId(node.id));
-    for (const node of nodes) this.shapes.set(node.id, node);
-    for (const node of nodes) {
-      if (node instanceof Group) node.bind(this);
+    const next = this.structure();
+    for (const node of removed.nodes) {
+      this.assertNewId(node.id);
+      if (next.shapes.has(node.id)) throw new Error(`id already exists: ${node.id}`);
+      next.shapes.set(node.id, node);
+      if (node.isContainer) next.children.set(node.id, [...node.childIds]);
     }
-    siblings.splice(placement.index, 0, placement.id);
-    this.replaceChildren(placement.parentId, siblings);
+    const siblings = next.children.get(removed.placement.parentId);
+    if (!siblings) throw new Error(`no such container: ${removed.placement.parentId}`);
+    if (removed.placement.index < 0 || removed.placement.index > siblings.length)
+      throw new Error('invalid insertion index');
+    siblings.splice(removed.placement.index, 0, removed.placement.id);
+    this.commitStructure(next);
   }
-  /** Restore original sibling indices after a multi-parent grouping operation. */
-  restorePlacements(placements: readonly Placement[]): void {
-    // Remove all affected siblings first so original indices remain meaningful.
-    placements.forEach((p) => this.detach(p.id));
+  private place(next: Structure, placements: readonly Placement[]): void {
+    const selected = new Set(placements.map((p) => p.id));
+    for (const [parent, ids] of next.children)
+      next.children.set(
+        parent,
+        ids.filter((id) => !selected.has(id)),
+      );
     for (const p of [...placements].sort((a, b) => a.index - b.index)) {
-      const siblings = [...this.children(p.parentId)];
+      if (!next.shapes.has(p.id)) throw new Error(`no such shape: ${p.id}`);
+      const siblings = next.children.get(p.parentId);
+      if (!siblings) throw new Error(`no such container: ${p.parentId}`);
       siblings.splice(p.index, 0, p.id);
-      this.find(p.id).attachTo(p.parentId);
-      this.replaceChildren(p.parentId, siblings);
     }
+  }
+  restorePlacements(placements: readonly Placement[]): void {
+    const next = this.structure();
+    this.place(next, placements);
+    this.commitStructure(next);
+  }
+  undoGroup(id: string, placements: readonly Placement[]): void {
+    const group = this.container(id);
+    group.validateDissolve();
+    const next = this.structure();
+    next.children.set(
+      group.parentId,
+      next.children.get(group.parentId)!.filter((child) => child !== id),
+    );
+    next.children.delete(id);
+    next.shapes.delete(id);
+    this.place(next, placements);
+    this.commitStructure(next);
+  }
+  restoreGroup(group: ContainerShape, placement: Placement, children: readonly string[]): void {
+    this.assertNewId(group.id);
+    const next = this.structure();
+    for (const id of children) this.find(id);
+    for (const [parent, ids] of next.children)
+      next.children.set(
+        parent,
+        ids.filter((id) => !children.includes(id)),
+      );
+    next.shapes.set(group.id, group);
+    next.children.set(group.id, [...children]);
+    const siblings = next.children.get(placement.parentId);
+    if (!siblings) throw new Error(`no such container: ${placement.parentId}`);
+    siblings.splice(placement.index, 0, group.id);
+    this.commitStructure(next);
   }
   orderedIds(): string[] {
     const result: string[] = [];
     const visit = (id: string): void => {
       result.push(id);
-      for (const child of this.find(id).childIds) visit(child);
+      this.find(id).childIds.forEach(visit);
     };
     this.roots.forEach(visit);
     return result;
   }
-  /** Preserve document traversal order and reject ancestor/descendant selections. */
   group(newId: string, ids: readonly string[]): void {
     this.assertNewId(newId);
     if (!ids.length) throw new Error('group requires at least one shape');
@@ -162,46 +266,56 @@ export class Graph {
       for (const b of ids)
         if (a !== b && this.isAncestor(a, b))
           throw new Error(`cannot group a container into its own descendant: ${a}`);
-    const parentId = members.every((shape) => shape.parentId === members[0]!.parentId)
+    const parent = members.every((shape) => shape.parentId === members[0]!.parentId)
       ? members[0]!.parentId
       : null;
     const selected = new Set(ids);
     const ordered = this.orderedIds().filter((id) => selected.has(id));
-    const siblings = this.children(parentId);
-    const index = members.every((shape) => shape.parentId === parentId)
-      ? Math.min(...ids.map((id) => siblings.indexOf(id)))
-      : siblings.length;
-    this.insert(new Group(newId), parentId, index);
-    for (const id of ordered) this.reparent(id, newId);
+    const index = members.every((shape) => shape.parentId === parent)
+      ? Math.min(...ids.map((id) => this.children(parent).indexOf(id)))
+      : this.children(parent).length;
+    const next = this.structure();
+    for (const [container, children] of next.children)
+      next.children.set(
+        container,
+        children.filter((id) => !selected.has(id)),
+      );
+    next.shapes.set(newId, new Group(newId));
+    next.children.set(newId, ordered);
+    next.children.get(parent)!.splice(index, 0, newId);
+    this.commitStructure(next);
   }
-  /** Promote children into the original slot; root-level groups cannot be dissolved. */
   ungroup(id: string): void {
     const group = this.container(id);
-    const parentId = group.parentId;
-    if (parentId === null) throw new Error(`cannot ungroup top-level container: ${id}`);
-    const siblings = [...this.children(parentId)];
+    group.validateDissolve();
+    const parent = group.parentId;
+    if (parent === null) throw new Error(`cannot ungroup top-level container: ${id}`);
+    const next = this.structure();
+    const siblings = next.children.get(parent)!;
     siblings.splice(siblings.indexOf(id), 1, ...group.childIds);
-    for (const child of group.childIds) this.find(child).attachTo(parentId);
-    this.replaceChildren(parentId, siblings);
-    this.shapes.delete(id);
-    group.replaceChildren([]);
+    next.children.delete(id);
+    next.shapes.delete(id);
+    const clearDetachedGroup = group.prepareChildren([], this);
+    this.commitStructure(next);
+    // Detached group is retained by UngroupAction, with children saved separately.
+    clearDetachedGroup();
   }
   reorder(id: string, front: boolean): void {
-    const shape = this.find(id);
-    this.detach(id);
-    const siblings = [...this.children(shape.parentId)];
+    const parent = this.find(id).parentId;
+    const next = this.structure();
+    const siblings = next.children.get(parent)!.filter((child) => child !== id);
     if (front) siblings.push(id);
     else siblings.unshift(id);
-    this.replaceChildren(shape.parentId, siblings);
+    next.children.set(parent, siblings);
+    this.commitStructure(next);
   }
   importRootAttribute(name: string, value: string): void {
     this.rootAttributes[name] = value;
     this.syncXml();
   }
-  /** Validate both dimensions before changing canvas state. */
   resize(width: number, height: number): void {
-    const w = positiveNumber(width, 'width');
-    const h = positiveNumber(height, 'height');
+    const w = positiveNumber(width, 'width'),
+      h = positiveNumber(height, 'height');
     this.canvasWidth = w;
     this.canvasHeight = h;
     delete this.rootAttributes.viewBox;
@@ -223,36 +337,56 @@ export class Graph {
     );
   }
   tree(id?: string): string {
-    const rows: { label: string; summary: string }[] = [];
-    const visit = (nodeId: string, prefix: string, connector: string): void => {
-      const shape = this.find(nodeId);
-      rows.push({ label: prefix + connector + shape.label, summary: shape.summary() });
-      const childPrefix =
-        prefix + (connector ? (connector === '\u2514\u2500\u2500 ' ? '    ' : '\u2502   ') : '');
-      shape.childIds.forEach((child, index, children) =>
-        visit(
-          child,
-          childPrefix,
-          index === children.length - 1 ? '\u2514\u2500\u2500 ' : '\u251c\u2500\u2500 ',
-        ),
-      );
-    };
-    if (id !== undefined) visit(id, '', '');
-    else {
-      rows.push({ label: `svg (${this.width}x${this.height})`, summary: '' });
-      this.roots.forEach((root, index) =>
-        visit(
-          root,
-          '',
-          index === this.roots.length - 1 ? '\u2514\u2500\u2500 ' : '\u251c\u2500\u2500 ',
-        ),
-      );
-    }
-    const column =
-      Math.max(0, ...rows.filter((row) => row.summary).map((row) => row.label.length)) + 2;
-    return rows
-      .map((row) => (row.summary ? row.label.padEnd(column) + row.summary : row.label))
-      .join('\n');
+    return new TreeRenderer().render(this, id);
+  }
+  /** Detached immutable snapshots are the only document access exposed to handlers. */
+  view(): ModelView {
+    const contents = new Map<string, string>();
+    // Length-prefixed parts preserve exact content without repeatedly JSON-escaping
+    // already encoded descendants (which grows exponentially with nesting depth).
+    const fingerprint = (own: unknown, children: readonly string[]): string =>
+      [JSON.stringify(own), ...children.map((id) => contents.get(id)!)]
+        .map((part) => `${part.length}:${part}`)
+        .join('');
+    const nodes = this.orderedIds()
+      .reverse()
+      .map((id): ShapeView => {
+        const shape = this.find(id);
+        const content = fingerprint(
+          {
+            attrs: shape.attributes(),
+            text: shape.toSvgElement().text(),
+            kind: shape.kind,
+          },
+          shape.childIds,
+        );
+        contents.set(id, content);
+        return Object.freeze({
+          id,
+          kind: shape.kind,
+          tag: shape.tag,
+          label: shape.label,
+          parentId: shape.parentId,
+          childIds: Object.freeze([...shape.childIds]),
+          isContainer: shape.isContainer,
+          attributes: Object.freeze(shape.attributes()),
+          content,
+        });
+      });
+    nodes.reverse();
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    return Object.freeze({
+      width: this.width,
+      height: this.height,
+      rootIds: Object.freeze([...this.roots]),
+      nodes: Object.freeze(nodes),
+      content: fingerprint(this.element.attributes(), this.roots),
+      find: (id: string): ShapeView => {
+        const node = byId.get(id);
+        if (!node) throw new Error(`no such shape: ${id}`);
+        return node;
+      },
+    });
   }
   show(id: string): string {
     const shape = this.find(id);

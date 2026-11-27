@@ -11,7 +11,7 @@ export interface StyleConfig {
 }
 /** Nullable attribute values mean unspecified input; stored geometry is resolved before use. */
 export abstract class ShapeConfig {
-  abstract readonly kind: 'rect' | 'circle' | 'ellipse' | 'line' | 'text' | 'g';
+  abstract readonly kind: string;
   readonly fill: StringAttr;
   readonly stroke: StringAttr;
   readonly strokeWidth: NumberAttr;

@@ -1,7 +1,8 @@
 import { DOMParser } from '@xmldom/xmldom';
 import type { Element as DomElement } from '@xmldom/xmldom';
 import { Graph } from '../Graph/Graph.js';
-import { Group } from '../Graph/Shape/Group.js';
+import type { ExtensionRegistry } from '../Extension/ExtensionRegistry.js';
+import type { DetachedSubtree } from '../Extension/ShapeProvider.js';
 import { shapeFromSvgElement } from '../Graph/ShapeFactory.js';
 import { positiveNumber, validateId } from '../Graph/validation.js';
 import { XmlElement } from '../Graph/XmlElement.js';
@@ -12,7 +13,7 @@ export function encodeSvg(graph: Graph): string {
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + graph.toSvgElement().serialize() + '\n';
 }
 /** Validate an SVG into a new graph; callers install it only after the entire import succeeds. */
-export function decodeSvg(xml: string): ImportResult {
+export function decodeSvg(xml: string, registry: ExtensionRegistry): ImportResult {
   if (/<!DOCTYPE/i.test(xml)) throw new Error('invalid SVG: document types are not supported');
   const parsed = new DOMParser({
     onError: (_level, message) => {
@@ -77,17 +78,16 @@ export function decodeSvg(xml: string): ImportResult {
     if (!['width', 'height', 'xmlns'].includes(attr.name))
       graph.importRootAttribute(attr.name, attr.value);
   }
-  const insert = (element: XmlElement, parentId: string | null): void => {
-    const shape = shapeFromSvgElement(element);
-    if (!(shape instanceof Group) && element.children().length)
+  const subtree = (element: XmlElement): DetachedSubtree => {
+    const shape = shapeFromSvgElement(element, registry);
+    if (!shape.isContainer && element.children().length)
       throw new Error(`unsupported child elements in <${element.name}>`);
-    if (shape instanceof Group && element.text().trim())
+    if (shape.isContainer && element.text().trim())
       throw new Error('invalid SVG: text inside group');
-    graph.insert(shape, parentId);
-    for (const child of element.children()) insert(child, shape.id);
+    return { shape, children: element.children().map(subtree) };
   };
   for (let child = root.firstChild; child; child = child.nextSibling) {
-    if (child.nodeType === 1) insert(readElement(child as DomElement), null);
+    if (child.nodeType === 1) graph.insertSubtree(subtree(readElement(child as DomElement)));
     else if ((child.nodeType === 3 || child.nodeType === 4) && child.nodeValue?.trim())
       throw new Error('invalid SVG: text inside svg root');
   }

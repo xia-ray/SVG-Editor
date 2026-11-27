@@ -1,0 +1,82 @@
+@startuml
+skinparam componentStyle rectangle
+title SVG editor: Phase 2
+component "assemble.ts\nbuilt-ins + code-selected plugins" as Assembly
+component "main.ts\nCLI loop + nullable active Session" as Main
+package "Plugin (host side)" {
+  component "PluginLoader\nconfig validation + generic resolution" as Loader
+  component "PluginHost\nstage -> validate manifest -> publish" as Host
+  component "NodeDirectoryReader\nfilesystem adapter" as DirectoryAdapter
+}
+package "Extension (framework side)" {
+  interface "Command / executable invocation" as Commands
+  interface "ShapeProvider" as Shapes
+  interface "AttributeHandler\nread-only match + prepare changes" as Attributes
+  interface "TreeDecorator" as Decorators
+  interface "Public domain views / DirectoryReader" as Api
+  component "Instance-owned registries" as Registry
+}
+package "Existing application modules" {
+  component "Cli\nstreams + tokens + registry parsing + help" as Cli
+  component "Command\nbuilt-in definitions / lifecycle / delegation" as Builtins
+  component "Session\nfixed Graph / Document + history\nnotifications after success" as Session
+  component "Action\nprepare -> validate -> atomic commit\nexact inverse data" as Actions
+  component "Graph\ncontainer policies + subtree insertion\nprovider factory + cached XML" as Graph
+  component "Graph/TreeRenderer\nbase rows + ordered suffixes" as Renderer
+  component "Document\ncandidate import + save" as Document
+  component "Graph providers\nsix built-in types" as Providers
+}
+package "Independent optional packages" {
+  component "stats / dir" as CommandPlugins
+  component "shape-box\nprovider + handler + type suffix" as Box
+  component "modified-star\ninstance-owned baseline" as Star
+}
+Assembly --> Host : same activation path in A/B
+Assembly --> Loader : configuration mode
+Assembly --> Builtins : register defaults
+Assembly --> Providers : register defaults
+Assembly --> CommandPlugins : code assembly only
+Assembly --> Box : code assembly only
+Assembly --> Star : code assembly only
+Assembly --> Main : inject services
+Loader --> Host : plugin + manifest + options
+Host --> Registry : publish complete activation
+Host --> DirectoryAdapter : inject service
+DirectoryAdapter ..|> Api
+Main --> Cli : nextCommand
+Main --> Commands : Execute
+Cli --> Registry : metadata lookup
+Cli --> Commands : parse invocation
+Builtins ..|> Commands
+Builtins --> Actions : construct actions
+Builtins --> Session : create / delegate
+Session --> Actions : Execute / Revert
+Session --> Graph : fixed reference
+Session --> Document : fixed reference
+Actions --> Graph : prepared atomic edits
+Actions --> Attributes : read-only preparation
+Actions --> Renderer : tree query
+Graph --> Shapes : create / reconstruct
+Document --> Shapes : import
+Document --> Graph : candidate / serialize
+Renderer --> Decorators : ordered suffixes
+Renderer --> Api : read-only tree
+Providers ..|> Shapes
+CommandPlugins ..|> Commands
+CommandPlugins --> Api : traversal / directory access
+Box ..|> Shapes
+Box ..|> Attributes
+Box ..|> Decorators
+Box --> Api : public abstractions
+Star ..|> Decorators
+Star --> Api : lifecycle observations
+note bottom of Actions
+Action owns atomicity, including undo/redo.
+No live plugin mutation during preparation.
+No Session-level repair of partial actions.
+end note
+note bottom of Host
+Activation stages registrations only.
+Rejected plugins publish nothing.
+end note
+@enduml

@@ -1,3 +1,4 @@
+import { ExtensionRegistry } from '../Extension/ExtensionRegistry.js';
 import { Session } from '../Session/Session.js';
 import { Graph } from '../Graph/Graph.js';
 import { Document } from '../Document/Document.js';
@@ -8,6 +9,7 @@ export class InitCommand implements Command {
   constructor(
     private readonly width: number,
     private readonly height: number,
+    private readonly extensions = new ExtensionRegistry(),
   ) {}
   Execute(
     _session: Session | null,
@@ -16,7 +18,7 @@ export class InitCommand implements Command {
     const graph = new Graph(this.width, this.height);
     const document = new Document(undefined, storage);
     return {
-      session: new Session(graph, document),
+      session: new Session(graph, document, this.extensions),
       output: [`canvas ${graph.width}x${graph.height} created`],
     };
   }

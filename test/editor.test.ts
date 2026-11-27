@@ -1,3 +1,4 @@
+import { createBuiltinRegistry } from '../src/Command/createBuiltinRegistry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs';
@@ -12,10 +13,12 @@ import { InitCommand } from '../src/Command/InitCommand.js';
 import { ReadCommand } from '../src/Command/ReadCommand.js';
 import { ActionCommand } from '../src/Command/ActionCommand.js';
 import { tokenize } from '../src/Cli/tokenize.js';
-import { parseCommand } from '../src/Cli/parseCommand.js';
+import { parseCommand } from './builtins.js';
 import { Graph } from '../src/Graph/Graph.js';
-import { readSvg, saveSvg } from '../src/Document/SvgStorage.js';
-import { encodeSvg, decodeSvg } from '../src/Document/SvgCodec.js';
+import { saveSvg } from '../src/Document/SvgStorage.js';
+import { readSvg } from './builtins.js';
+import { encodeSvg } from '../src/Document/SvgCodec.js';
+import { decodeSvg } from './builtins.js';
 import { RectConfig } from '../src/Graph/RectConfig.js';
 import { Rect } from '../src/Graph/Shape/Rect.js';
 import { Readable, Writable } from 'node:stream';
@@ -531,12 +534,12 @@ test('streaming CLI replays the required flowchart with Unicode and survives err
 test('source imports obey the documented architectural boundaries', () => {
   const root = resolve('src');
   const allowed: Record<string, string[]> = {
-    Cli: ['Cli', 'Command', 'Action', 'Graph'],
-    Command: ['Command', 'Session', 'Graph', 'Document', 'Action'],
-    Session: ['Session', 'Graph', 'Document', 'Action'],
-    Action: ['Action', 'Session', 'Graph', 'Document'],
-    Graph: ['Graph'],
-    Document: ['Document', 'Graph'],
+    Cli: ['Cli', 'Command', 'Graph', 'Extension'],
+    Command: ['Command', 'Session', 'Graph', 'Document', 'Action', 'Cli', 'Extension'],
+    Session: ['Session', 'Graph', 'Document', 'Action', 'Extension'],
+    Action: ['Action', 'Session', 'Graph', 'Document', 'Extension'],
+    Graph: ['Graph', 'Extension'],
+    Document: ['Document', 'Graph', 'Extension'],
   };
   const visit = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -556,7 +559,11 @@ test('source imports obey the documented architectural boundaries', () => {
             .slice(root.length + 1)
             .split(sep)[0]!;
           assert.ok(allowed[layer]!.includes(target), `${file} imports forbidden layer ${target}`);
-          if (['Command', 'Session'].includes(layer) && target === 'Action')
+          if (
+            ['Command', 'Session'].includes(layer) &&
+            target === 'Action' &&
+            !file.endsWith('BuiltinCommands.ts')
+          )
             assert.ok(
               dependency.endsWith('/Action.js'),
               'Commands and sessions must not import concrete action classes',
@@ -601,11 +608,13 @@ test('init and read create new sessions and preserve the old graph, document and
   };
   const parse = (line: string) => parseCommand(line, () => {})!;
   const initial = parse('init').Execute(null, storage).session;
+  assert.ok(initial);
   const initialGraph = initial.graph;
   const initialDocument = initial.document;
   parse('create rect r 1 2 3 4').Execute(initial, storage);
   const cursor = initial.historyCursor;
   const initialized = parse('init 300 400').Execute(initial, storage).session;
+  assert.ok(initialized);
   assert.notEqual(initialized, initial);
   assert.notEqual(initialized.graph, initialGraph);
   assert.notEqual(initialized.document, initialDocument);
@@ -615,7 +624,7 @@ test('init and read create new sessions and preserve the old graph, document and
   assert.equal(initial.graph.size, 1);
   const read = parse('read input.svg');
   assert.equal(reads, 0);
-  const loaded = read.Execute(initial, storage).session;
+  const loaded = read.Execute(initial, storage).session!;
   assert.equal(reads, 1);
   assert.notEqual(loaded, initial);
   assert.equal(loaded.graph, graph);
@@ -708,6 +717,7 @@ test('Cli.nextCommand owns streams, skips help/errors, preserves buffered input 
   const cli = new Cli(
     Readable.from(['# ignored\nhelp\nunknown-command\ninit\ncreate circle c 1 2 3\n']),
     sink,
+    createBuiltinRegistry(),
   );
   try {
     // Let the entire input arrive before requesting the first command.

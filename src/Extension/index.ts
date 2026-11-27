@@ -1,0 +1,23 @@
+/** Supported imports for independent plugins; mutable session/host internals are private. */
+export type { Command } from './Command.js';
+export type { Command as CommandInvocation } from '../Command/Command.js';
+export { QueryCommand } from '../Command/QueryCommand.js';
+export type { CommandArgument } from '../Cli/CommandArgument.js';
+export type { ShapeProvider, ShapeCreation, DetachedSubtree } from './ShapeProvider.js';
+export type { AttributeHandler, ChangeBuilder } from './AttributeHandler.js';
+export type { TreeDecorator, TreeRow } from './TreeDecorator.js';
+export type { ModelView, ShapeView, DocumentEvent } from './ModelView.js';
+export type { DirectoryReader, DirectoryEntry } from './DirectoryReader.js';
+export type { Plugin, PluginContext, PluginManifest } from './Plugin.js';
+export { SvgShape } from '../Graph/Shape/SvgShape.js';
+export { ContainerShape } from '../Graph/Shape/ContainerShape.js';
+export { ShapeConfig } from '../Graph/ShapeConfig.js';
+export type { Geometry, StyleConfig } from '../Graph/ShapeConfig.js';
+export { RectConfig } from '../Graph/RectConfig.js';
+export { TextConfig } from '../Graph/TextConfig.js';
+export { GroupConfig } from '../Graph/GroupConfig.js';
+export { NumberAttr } from '../Graph/NumberAttr.js';
+export { StringAttr } from '../Graph/StringAttr.js';
+export type { ShapeAttr } from '../Graph/ShapeAttr.js';
+export { XmlElement } from '../Graph/XmlElement.js';
+export { numberArgument, countArguments } from '../Cli/arguments.js';

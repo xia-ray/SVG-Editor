@@ -1,3 +1,4 @@
+import { ExtensionRegistry } from '../Extension/ExtensionRegistry.js';
 import type { Graph } from '../Graph/Graph.js';
 import type { Document } from '../Document/Document.js';
 import { isReversible } from '../Action/Action.js';
@@ -10,7 +11,10 @@ export class Session {
   constructor(
     readonly graph: Graph,
     readonly document: Document,
-  ) {}
+    readonly extensions = new ExtensionRegistry(),
+  ) {
+    extensions.notify({ type: 'opened', document: graph.view() });
+  }
   get historyCursor(): number {
     return this.cursor;
   }
@@ -36,6 +40,8 @@ export class Session {
       this.cursor = 0;
       this.blocked = true;
     }
+    if (action.historyPolicy === 'edit' || action.historyPolicy === 'barrier')
+      this.extensions.notify({ type: 'changed', document: this.graph.view() });
     return result;
   }
   /** Revert the current history entry without changing either resource identity. */
@@ -44,6 +50,7 @@ export class Session {
     if (this.cursor === 0) throw new Error('nothing to undo');
     const result = this.history[this.cursor - 1]!.Revert(this);
     this.cursor--;
+    this.extensions.notify({ type: 'changed', document: this.graph.view() });
     return result;
   }
   /** Re-execute an existing entry; redo does not append a new history entry. */
@@ -52,6 +59,7 @@ export class Session {
     if (this.cursor === this.history.length) throw new Error('nothing to redo');
     const result = this.history[this.cursor]!.Execute(this);
     this.cursor++;
+    this.extensions.notify({ type: 'changed', document: this.graph.view() });
     return result;
   }
 }

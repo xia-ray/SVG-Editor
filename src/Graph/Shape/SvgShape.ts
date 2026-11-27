@@ -17,8 +17,37 @@ export abstract class SvgShape {
     this.config = config.resolved();
     this.element = new XmlElement(this.tag, this.attributes(), this.config.text?.value ?? []);
   }
+  get kind(): string {
+    return this.config.kind;
+  }
+  get isContainer(): boolean {
+    return false;
+  }
   get tag(): string {
     return this.config.kind;
+  }
+  /** Core-generated replacement captures all rejection-prone work before commit. */
+  private prepareConfig(next: ShapeConfig): () => void {
+    const attrs = this.configAttributes(next);
+    const content = next.text?.value ?? this.element.children();
+    return () => {
+      this.config = next;
+      this.element.update(attrs, content);
+    };
+  }
+  prepareGeometry(values: Geometry): () => void {
+    return this.prepareConfig(this.config.withGeometry(values));
+  }
+  prepareMove(dx: number, dy: number): () => void {
+    return this.prepareConfig(this.config.moved(dx, dy));
+  }
+  prepareScale(factor: number): () => void {
+    return this.prepareConfig(this.config.scaled(factor));
+  }
+  prepareParent(parentId: string | null): () => void {
+    return () => {
+      this.parent = parentId;
+    };
   }
   get parentId(): string | null {
     return this.parent;
@@ -28,7 +57,13 @@ export abstract class SvgShape {
     this.parent = parentId;
   }
   get label(): string {
+    return `${this.kind}#${this.id}`;
+  }
+  get treeLabel(): string {
     return `${this.tag}#${this.id}`;
+  }
+  get creationSummary(): string {
+    return `${this.label} created`;
   }
   get childIds(): readonly string[] {
     return [];
@@ -37,33 +72,51 @@ export abstract class SvgShape {
     return this.config.geometryValues();
   }
   restoreGeometry(values: Geometry): void {
-    this.replaceConfig(this.config.withGeometry(values));
-  }
-  private replaceConfig(config: ShapeConfig): void {
-    this.config = config;
-    this.element.update(this.attributes(), config.text?.value ?? this.element.children());
+    this.prepareGeometry(values)();
   }
   validateMove(dx: number, dy: number): void {
     this.config.moved(dx, dy);
   }
   move(dx: number, dy: number): void {
-    this.replaceConfig(this.config.moved(dx, dy));
+    this.prepareMove(dx, dy)();
   }
   validateScale(factor: number): void {
     this.config.scaled(factor);
   }
   scale(factor: number): void {
-    this.replaceConfig(this.config.scaled(factor));
+    this.prepareScale(factor)();
   }
-  /** Validate the entire change before committing, returning the exact inverse including absence. */
+  /** Prepare every rejection-prone step before touching live config or XML. */
+  prepareAttributes(
+    attributes: readonly ShapeAttr[],
+    restore = false,
+  ): {
+    previous: readonly ShapeAttr[];
+    commit: () => void;
+  } {
+    const next = this.config.withAttributes(attributes, restore);
+    const previous = this.config
+      .attributes()
+      .filter((attr) =>
+        attributes.some((input) => input.name === attr.name && (restore || input.value !== null)),
+      );
+    const attrs = this.configAttributes(next);
+    const content = next.text?.value ?? this.element.children();
+    return {
+      previous,
+      commit: () => {
+        this.config = next;
+        this.element.update(attrs, content);
+      },
+    };
+  }
   applyAttributes(attributes: readonly ShapeAttr[]): readonly ShapeAttr[] {
-    const next = this.config.withAttributes(attributes);
-    const previous = this.config.previous(attributes);
-    this.replaceConfig(next);
-    return previous;
+    const prepared = this.prepareAttributes(attributes);
+    prepared.commit();
+    return prepared.previous;
   }
   restoreAttributes(attributes: readonly ShapeAttr[]): void {
-    this.replaceConfig(this.config.withAttributes(attributes, true));
+    this.prepareAttributes(attributes, true).commit();
   }
   getAttribute(name: string): string | undefined {
     return name === 'text' && this.tag === 'text'
@@ -76,17 +129,19 @@ export abstract class SvgShape {
     this.element.update(this.attributes());
   }
   attributes(): Record<string, string> {
+    return this.configAttributes(this.config);
+  }
+  private configAttributes(config: ShapeConfig): Record<string, string> {
     const attrs: Record<string, string> = {
       ...this.imported,
       id: this.id,
       ...Object.fromEntries(
-        Object.entries(this.config.geometryValues()).map(([key, value]) => [key, String(value)]),
+        Object.entries(config.geometryValues()).map(([key, value]) => [key, String(value)]),
       ),
     };
-    if (this.config.fill.value !== null) attrs.fill = this.config.fill.value;
-    if (this.config.stroke.value !== null) attrs.stroke = this.config.stroke.value;
-    if (this.config.strokeWidth.value !== null)
-      attrs['stroke-width'] = String(this.config.strokeWidth.value);
+    if (config.fill.value !== null) attrs.fill = config.fill.value;
+    if (config.stroke.value !== null) attrs.stroke = config.stroke.value;
+    if (config.strokeWidth.value !== null) attrs['stroke-width'] = String(config.strokeWidth.value);
     return attrs;
   }
   /** Compact geometry for tree output; specialized shapes override their notation. */

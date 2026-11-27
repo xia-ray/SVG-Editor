@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "cli": "tsx src/main.ts",
-    "build": "tsc",
+    "build": "tsc && node scripts/build-packages.mjs",
     "test": "tsx --test test/*.test.ts",
     "check": "tsc -p tsconfig.test.json",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "metrics": "node scripts/metrics.mjs"
   },
   "engines": {
     "node": ">=22"

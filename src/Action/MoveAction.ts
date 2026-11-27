@@ -9,8 +9,11 @@ export class MoveAction extends GeometryAction {
   ) {
     super(id);
   }
-  protected apply(shape: SvgShape): void {
-    shape.move(this.dx, this.dy);
+  protected validate(shape: SvgShape): void {
+    shape.validateMove(this.dx, this.dy);
+  }
+  protected prepare(shape: SvgShape): () => void {
+    return shape.prepareMove(this.dx, this.dy);
   }
   protected summary(shape: SvgShape): string {
     return `${shape.label} moved by (${this.dx},${this.dy})`;

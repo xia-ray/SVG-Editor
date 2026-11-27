@@ -8,8 +8,11 @@ export class ScaleAction extends GeometryAction {
   ) {
     super(id);
   }
-  protected apply(shape: SvgShape): void {
-    shape.scale(this.factor);
+  protected validate(shape: SvgShape): void {
+    shape.validateScale(this.factor);
+  }
+  protected prepare(shape: SvgShape): () => void {
+    return shape.prepareScale(this.factor);
   }
   protected summary(shape: SvgShape): string {
     return `${shape.label} scaled by ${this.factor}`;

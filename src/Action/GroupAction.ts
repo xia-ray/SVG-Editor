@@ -19,9 +19,7 @@ export class GroupAction extends EditAction {
   }
   Revert(session: Session): string[] {
     const document = session.graph;
-    for (const p of this.previous) document.reparent(p.id, p.parentId);
-    document.deleteSubtree(this.id);
-    document.restorePlacements(this.previous);
+    document.undoGroup(this.id, this.previous);
     return [`g#${this.id} grouping undone`];
   }
 }

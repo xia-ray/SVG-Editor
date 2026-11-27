@@ -1,63 +1,77 @@
+# Implemented Phase 2 CLI architecture.
 direction: down
-Main: "main.ts" {
-  Loop: "await cli.nextCommand()\ncommand.Execute(currentSession, storage)\nretain returned Session and print output"
+Title: "SVG editor - Phase 2 architecture" {
+  shape: text
+  style.font-size: 26
 }
-Cli: "Cli / interaction and parsing" {
+Assembly: "assemble.ts / composition root" {
   style.fill: "#eaf2ff"
-  IO: "Cli(input, output)\nreadline + prompting + help\nnextCommand(): Command | null"
-  Parser: "parseCommand / tokenize\nprivate command map\nparse typed configs / attributes\nconstruct concrete actions and commands"
+  Code: "Code assembly\nselect plugin instances + manifests + options"
+  Config: "Configuration assembly\nplugins.config.json"
 }
-Command: "Command / executable requests" {
-  style.fill: "#eaf2ff"
-  Contract: "Command.Execute(Session | null, DocumentStore)"
-  Lifecycle: "InitCommand / ReadCommand\ncreate new graph, document and session"
-  Delegate: "ActionCommand (abstract)\nAction field; no concrete action imports\nSessionCommand is the concrete wrapper"
-}
-Session: "Session / fixed resources and history" {
-  style.fill: "#fff4df"
-  State: "Session(graph: Graph, document: Document)\nreadonly resources + history cursor\nExecute / Undo / Redo"
-}
-Action: "Action / operation contract and implementations" {
-  style.fill: "#fff4df"
-  Contract: "Action / ReversibleAction\nExecute(Session) / Revert(Session)"
-  Concrete: "Edit / Save / Resize / Query / Undo / Redo\ncommand-specific inverse data"
-}
-Graph: "Graph / behavioral model" {
-  style.fill: "#eaf7ee"
-  Cache: "Persistent XmlElement tree\nrevision / serializedRevision\ncache unaffected subtrees"
-  Model: "Graph + shapes + typed configs / attributes\ncanvas, ordered IDs and invariants"
-}
-Document: "Document / file identity and I/O" {
+Plugin: "Plugin / host-side loading" {
   style.fill: "#f2edff"
-  Model: "Document + DocumentStore\nreadSvg / saveSvg / encodeSvg / decodeSvg"
+  Loader: "PluginLoader\ngeneric resolution + config validation"
+  Host: "PluginHost\nstage registrations -> check duplicates / manifest\npublish all or discard all; continue on failure"
+  Adapter: "NodeDirectoryReader\nadapts Node filesystem to DirectoryReader"
 }
-Main.Loop -> Document.Model: provides file operations
-Main.Loop -> Cli.IO: request command
-Main.Loop -> Command.Contract: execute
-Cli.IO -> Cli.Parser: parse input
-Cli.Parser -> Command.Lifecycle: construct
-Cli.Parser -> Command.Delegate: wrap action
-Cli.Parser -> Graph.Model: typed configs / attributes
-Cli.Parser -> Action.Concrete: construct
-Command.Lifecycle -> Command.Contract: implements
-Command.Delegate -> Command.Contract: implements
-Command.Delegate -> Action.Contract: holds interface
-Command.Delegate -> Session.State: Execute(action)
-Command.Lifecycle -> Session.State: creates
-Command.Lifecycle -> Graph.Model: creates / imports
-Command.Lifecycle -> Document.Model: creates
-Session.State -> Graph.Model: fixed concrete graph
-Session.State -> Document.Model: fixed concrete document
-Session.State -> Action.Contract: executes / retains history
-Action.Concrete -> Action.Contract: implements
-Action.Concrete -> Session.State: consumes
-Action.Concrete -> Graph.Model: edits
-Action.Concrete -> Document.Model: saves
-Graph.Model -> Graph.Cache: synchronize mutations
-Document.Model -> Graph.Model: imports
-Document.Model -> Graph.Cache: serialize cached output
-
-# Command and Session depend only on the Action contract, never concrete action classes.
-# All command mapping and concrete action construction is private to the parser.
-# Cli handles input/help/parse errors; main executes commands and reports execution errors.
-# Sessions have concrete fixed resources; no generic context or specialization layers.
+Extension: "Extension / framework-owned public API" {
+  style.fill: "#eaf7ee"
+  Registry: "Instance-owned registries\ncommands / shapes / attributes / decorators"
+  Contracts: "Command / ShapeProvider\nAttributeHandler / TreeDecorator"
+  Domain: "Read-only model views / shape base classes\nprepared-change builder / DirectoryReader"
+}
+Runtime: "Existing modules retained" {
+  style.fill: "#fff4df"
+  Main: "main.ts\nnextCommand -> Execute -> retain nullable session"
+  Cli: "Cli\nstreams + tokenize + registry lookup + help"
+  Command: "Command\nbuilt-in definitions create request-specific actions\ninit/read create sessions; dir needs no document"
+  Session: "Session\nfixed Graph + Document; inverse-action history\nupdate cursor and notify only after success"
+  Action: "Action\nprepare off-document -> validate entire result\natomic Execute / Revert; exact inverse data"
+  Graph: "Graph\nprovider factory + ordered ID tree\ncontainer policies + atomic subtree insertion\ntyped configs + persistent XML caches"
+  Tree: "Graph/TreeRenderer\nPhase 1 base formatting + ordered suffixes"
+  Document: "Document\nvalidate candidate before read installs session\natomic save; keep Phase 1 history barriers"
+}
+Builtins: "Existing built-in implementations" {
+  style.fill: "#eaf2ff"
+  Commands: "Command definitions\nregister all Phase 1 commands"
+  Shapes: "Graph providers\nrect / circle / ellipse / line / text / g"
+}
+Plugins: "Independent optional packages" {
+  style.fill: "#f2edff"
+  Stats: "stats\nread-only ordered traversal"
+  Dir: "dir\nDirectoryReader client; no history changes"
+  Box: "shape-box\nprovider + prepared attribute handler\ncomposite policy + (box) decorator"
+  Star: "modified-star\ninstance-owned saved baseline\nread-only lifecycle observations"
+}
+Assembly.Code -> Plugin.Host: same activation path
+Assembly.Config -> Plugin.Loader
+Plugin.Loader -> Plugin.Host: resolved plugin + manifest + options
+Plugin.Host -> Extension.Registry: publish validated contributions
+Plugin.Host -> Plugin.Adapter: inject service
+Plugin.Adapter -> Extension.Domain: implements DirectoryReader
+Assembly.Code -> Builtins: register defaults
+Assembly.Code -> Plugins: explicit imports only here
+Assembly.Code -> Runtime.Main: inject assembled services
+Runtime.Main -> Runtime.Cli: nextCommand
+Runtime.Main -> Runtime.Command: execute invocation
+Runtime.Cli -> Extension.Registry: metadata / command lookup
+Runtime.Command -> Runtime.Session: create or delegate
+Runtime.Command -> Runtime.Action: construct request-specific action
+Runtime.Session -> Runtime.Action: "Execute / Revert; no partial-action repair"
+Runtime.Session -> Runtime.Graph: fixed reference
+Runtime.Session -> Runtime.Document: fixed reference
+Runtime.Action -> Extension.Contracts: "handlers prepare; no live mutation"
+Runtime.Action -> Runtime.Graph: commit fully validated changes
+Runtime.Action -> Runtime.Tree: tree query
+Runtime.Action -> Runtime.Document: save
+Runtime.Graph -> Extension.Registry: provider lookup
+Runtime.Document -> Extension.Registry: provider-based import
+Runtime.Document -> Runtime.Graph: candidate graph / serialize
+Runtime.Tree -> Extension.Registry: decorators in registration order
+Builtins -> Extension.Contracts: implement
+Plugins -> Extension.Contracts: implement
+Plugins -> Extension.Domain: public API only
+# No core -> concrete optional-plugin dependency.
+# Plugin activation stages registrations; actions own document atomicity.
+# Both assembly modes use equal plugin order/options and the same PluginHost.

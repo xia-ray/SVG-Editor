@@ -134,106 +134,118 @@ time or memory usage is proportional only to the number of modified elements.
 
 ## Architecture Design
 
-The [architecture diagram](asset/architecture.d2) and
-[class diagram](asset/class_diagram.d2) show the parsing, command, execution, graph and document boundaries.
-A [PlantUML component diagram](asset/architecture.puml) is also supplied to
-meet the assignment's diagram-format requirement.
+Phase 2 is implemented. The [architecture document](architecture.md) contains the
+contracts, dependency rules, actual invocation locations and five ADRs.
+[Architecture source](asset/architecture.d2) and
+[class diagram source](asset/class_diagram.d2) generate the SVGs below.
+PlantUML preserves the [Phase 1 baseline](asset/architecture.puml) and
+[Phase 2 architecture](asset/architecture-phase2.puml).
 
 ![Architecture](asset/architecture.svg)
 
 ![Classes](asset/class_diagram.svg)
 
-| Directory      | Responsibility                                                                      | Allowed project dependencies                    |
-| -------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `src/Cli`      | Stream-owning Cli class; private parser mapping, concrete action construction, help | Command, Action, Graph                          |
-| `src/Command`  | Executable commands; lifecycle creation and ActionCommand delegation                | Session, Graph, Document, Action interface only |
-| `src/Session`  | History for one fixed concrete Graph/Document pair                                  | Graph, Document, Action contract                |
-| `src/Action`   | Action interface, editor operations and command-specific inverses                   | Session, Graph, Document                        |
-| `src/Graph`    | Canvas, ordered ID tree, typed configs/attributes, XML caches                       | Graph only                                      |
-| `src/Document` | Backing document/path, injected storage, SVG codec and file operations              | Graph                                           |
-| `src/main.ts`  | Request commands, execute them, and retain the current session                      | Cli, Session, Document storage                  |
+The existing directories remain. Cli owns streams/help and dispatches through an
+injected registry. Command definitions create fresh executable requests; ordinary
+editing requests delegate to Session. Session retains one concrete Graph/Document
+pair, exact inverse actions, a history cursor and the existing I/O barriers.
 
-**Cli owns interaction:** `new Cli(input, output)` owns readline, prompting,
-output, help and parsing. `await cli.nextCommand()` skips comments, help and
-malformed input until it can return a Command, or returns null at EOF. The lexer
-and parser remain function APIs. The command map is private to `parseCommand.ts`;
-callers cannot supply or inspect the map. The parser constructs concrete actions
-and wraps them in SessionCommand. Cli and the parser have no storage dependency.
+| Directory       | Responsibility                                                                         | Dependency rule                                                                           |
+| --------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| src/Cli         | Tokenization, registry-based dispatch and help                                         | Public contracts and argument utilities; no concrete command/action imports               |
+| src/Command     | Invocation contract, built-in command definitions and lifecycle commands               | BuiltinCommands constructs concrete actions; generic delegation uses the Action interface |
+| src/Action      | Atomic edits, prepared attribute batches and exact inverses                            | Session, Graph, Document and public extension interfaces                                  |
+| src/Session     | Fixed resources, history and committed-change notifications                            | Action contracts, Graph, Document and ExtensionRegistry                                   |
+| src/Graph       | Typed model, generic containers, provider-based factory, tree rendering and XML caches | Graph modules and extension contracts; factory receives its registry                      |
+| src/Document    | Candidate SVG import, backing path and atomic storage                                  | Graph and injected providers                                                              |
+| src/Extension   | Four extension interfaces, immutable views, registries and public plugin exports       | Public domain abstractions; no optional implementations or host loading                   |
+| src/Plugin      | Shared activation, generic module/config loading and Node directory adapter            | Public contracts and Node adapters; no concrete plugin name map                           |
+| src/assemble.ts | Default registration and selection of code/config assembly                             | Only composition root enumerates optional plugin packages                                 |
+| plugins         | Independent stats, dir, box and dirty-star packages                                    | Extension/index.ts public API and their own modules only                                  |
 
-**Main owns execution:** main repeatedly calls `cli.nextCommand()`, executes the
-returned command with its current nullable Session and DocumentStore, and prints the results.
-The optional storage parameter on main defaults to SVG file operations and supports test substitutes.
-It changes that reference only after success. Cli does not execute commands or
-own a session; main does not know command names or construct actions.
+Four framework-owned extension points are implemented by classes:
 
-**Commands execute:** `Command.Execute(session: Session | null, storage: DocumentStore)` returns the
-next Session and output messages. InitCommand creates a new Graph, Document and
-Session. ReadCommand validates a file and then creates a new Session. Neither
-operation acts on the previous session. Abstract ActionCommand holds an Action
-interface and calls `session.Execute(action)` after checking for null.
-SessionCommand is its concrete wrapper. Command imports no concrete action
-classes; the parser owns that construction.
+| Interface        | Actual call site                                                                                    | Implementations                                      | Disabled/invalid behavior                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Command          | Cli/parseCommand.ts:parseCommand -> ExtensionRegistry.command -> parse                              | Built-in CommandDefinition, StatsCommand, DirCommand | Built-ins remain; absent plugin command is unknown; invalid/duplicate definitions reject activation                     |
+| ShapeProvider    | CreateAction.Execute -> ExtensionRegistry.create; SvgCodec.decodeSvg -> shapeFromSvgElement -> read | Six BuiltinShapeProvider instances; BoxProvider      | Missing box type rejects creation; marked g imports as ordinary g without box; invalid subtree/ambiguous marker rejects |
+| AttributeHandler | SetAction.Execute -> handles/prepare -> ChangePlanBuilder.build                                     | BoxAttributes                                        | No match uses existing per-shape validation; multiple matches fail; handler failure never falls back                    |
+| TreeDecorator    | TreeAction.Execute -> TreeRenderer.render -> suffix                                                 | BoxTypeLabel, ModifiedStar                           | Empty list preserves baseline bytes; non-string/multiline suffix or exception fails the query without mutation          |
 
-**Concrete Session:** Session receives a Graph and Document in its constructor
-and retains readonly references for its lifetime. There are no session type
-parameters, specialization aliases or generic context layers. Action.Execute
-accepts Session directly; Session consumes the Action/ReversibleAction contract.
-Those cross-references use type imports, except for the inverse-capability check.
-Edits mutate the same graph. Successful saves may update the backing Document's
-path but never replace either resource or the Session.
+Actions guarantee atomic Execute/Revert. Attribute handlers see frozen snapshots
+and can only propose changes through ChangeBuilder. SetAction prepares every typed
+replacement before committing any of them, then retains one inverse batch. A thrown
+handler or invalid later proposal changes neither document nor history. Geometry
+prepares all affected leaves; structural operations validate a proposed topology
+and all container policies before publishing it. Session never repairs partial
+mutations. Undo/redo retain exact values and original object identities.
 
-**Help belongs to Cli:** `parseCommand` recognizes `help`, emits syntax through
-the supplied output function, and returns no command. Help works before init
-and cannot alter history. There is no HelpCommand or HelpAction.
+ContainerShape supplies generic composite behavior and pure structural policies.
+Box owns its required rect/text IDs and rejects their direct deletion/reparenting
+and its own dissolution. Its logical kind is box, while SVG/tree tag is g. Explicit
+provider markers opt into data-kind import; unrelated metadata on built-in groups
+keeps Phase 1 meaning. Missing box support degrades to g; malformed installed boxes
+and duplicate IDs reject the entire read.
 
-**Command pattern and undo:** actions expose `Execute(context)`; editing actions
-also implement `Revert(context)`. Session's history cursor points to the next
-entry to redo. Undo calls `Revert`; redo calls `Execute` again. Actions retain
-only inverse data such as previous attributes, geometry, placements or detached
-subtrees. No graph snapshots are used. Geometry restoration preserves original
-numbers instead of subtracting/dividing, avoiding floating-point inverse drift.
+TreeRenderer appends suffixes after baseline alignment, in registration order.
+Box labels precede stars. ModifiedStar stores its baseline in instance fields,
+compares exact content fingerprints, marks newly created nodes and propagates
+changes to ancestors. Successful init/read/save reset the baseline; undo to saved
+content clears stars. Failed save preserves the baseline. Cache revisions are
+independent of content equality. Save/canvas retain the Phase 1 undo barrier.
 
-**Composite:** Group and the five leaf shape classes inherit SvgShape. Groups
-resolve ordered child IDs through their graph and delegate validated movement
-and scaling recursively. Graph owns the ID map and root IDs; structural methods
-preserve uniqueness, sibling order and an acyclic tree. Group styles use normal
-SVG inheritance. Each shape owns an authoritative ShapeConfig and a persistent
-XmlElement. Configs compose immutable ShapeAttr objects: NumberAttr holds numeric
-geometry or stroke width; StringAttr holds fill, stroke or text. CircleConfig,
-EllipseConfig, RectConfig, LineConfig, TextConfig and GroupConfig expose named
-attributes instead of positional string parameters.
+DirCommand is the client of DirectoryReader (target interface). NodeDirectoryReader
+is the adapter and Node's filesystem API is the adaptee. The command owns stable
+ordering/formatting, includes hidden entries and never traverses targets. Directories
+precede files, links and other entries; each group sorts by name using deterministic
+string comparison. Markers are [DIR], [FILE], [LINK], [OTHER], followed by two spaces.
+Dir works before init and changes no SVG/history/cwd state, including on failure.
 
-**Typed inputs and partial updates:** the CLI converts shape arguments into configs
-and set arguments into ShapeAttrs. SVG import performs the equivalent conversion
-at the XML boundary. Null attribute values mean unspecified: creation resolves
-geometry to zero and text to an empty string, while styles remain absent. CLI
-creation still requires all geometry/text arguments. SetAction accepts an attribute
-list (including a partial config's attributes), validates the complete result before
-mutation, and skips null inputs. It retains the previous attributes for Revert;
-explicit restoration can remove a style that was originally absent. Numeric undo
-values never make a round trip through strings.
+## Plugin assembly and running Phase 2
 
-**Incremental serialization:** XmlElement owns a monotonically increasing revision
-and a serializedRevision for its cached subtree output. Shape edits update their
-persistent XML node and invalidate ancestor caches. Structural edits synchronize
-XML children from Graph's ordered IDs; reparenting invalidates both ancestor paths.
-Unchanged sibling subtrees keep their caches. Cached output uses relative indentation,
-so moving a subtree to another depth does not require re-serializing its contents.
-Undo and redo use the same mutation paths. Graph also retains its root XML element,
-so repeated saves without edits do not traverse the shape tree.
+```sh
+npm run cli
+npm run cli -- --config plugins.config.json
+npm run cli -- --builtins-only
+npm run build
+node dist/main.js --config dist/plugins.config.json
+```
 
-Saving still writes a complete SVG through a sibling temporary file and atomic
-rename. The optimization avoids regenerating unchanged XML; it does not patch
-byte ranges in the existing file or preserve original imported whitespace. A failed
-write can reuse valid serialization caches on retry without marking the file saved.
+The first two modes enable stats, dir, box and modified-star in the same order.
+Builtins-only preserves Phase 1 behavior. Embedded main defaults to built-ins;
+pass an explicit fourth options argument `{}` to enable code-selected plugins.
 
-**Stateless boundaries:** lexer/parser, shape factory, SVG codec and file I/O
-have function APIs. Classes own actual state or polymorphic behavior. The parser privately owns command definitions and performs command-name lookup. The shape
-factory owns the single shape-name/schema mapping and constructs shapes from typed
-configs. The CLI reads that schema but parses command-line strings itself; only typed
-configs and attributes enter actions. SVG import decodes its own external syntax
-using the same schema. Command dispatch and the shape mapping are **pending
-provider-registry refactoring** if plugins become a requirement.
+Code assembly is in src/assemble.ts. Configuration contains an ordered plugins
+array of `{ "module": "...", "enabled": true, "options": ... }` entries. Disabled
+entries skip resolution entirely; relative paths resolve from the configuration
+directory and package names use Node resolution. Options pass unchanged to
+activate. Both modes read package.json contributes lists for shapes, commands,
+attributes and decorators and invoke the same PluginHost.
+
+PluginHost stages registrations/subscriptions, rejects category/name duplicates,
+compares declaration/name sets, and publishes only on success. Missing categories
+mean empty lists. Failure discards that plugin, preserves prior ones and continues
+startup with the exact required diagnostics. Invalid config starts with built-ins.
+Module evaluation/dependency failures are distinct from missing top-level modules.
+Observer errors are isolated from committed edits. There is no module-global
+plugin registry or decorator state.
+
+[Transcripts](transcript) contain commands/comments only, with the SVG fixture
+stored separately. Tests compare the final-tag baseline and both loading modes.
+[npm run metrics](../scripts/metrics.mjs) generates
+[CLI metrics](../docs/metrics/README.md) from Git history. WORKTREE is provisional;
+after submission tagging, run `npm run metrics -- final p2` for the historical report.
+
+## VSCode extension
+
+The independent [SVG Tools package](../extensions/svg-tools/README.md) implements
+Explorer [] badges and native Outline symbols/navigation using source ranges.
+It builds separately; root tests cover nested/unnamed elements, updates, exact
+ranges, comments/CDATA and incomplete XML. It does not reuse the CLI decoder,
+which assigns IDs, filters unsupported elements and lacks source ranges.
+See its README for provider/adapter/Decorator analysis and launch instructions.
+Native UI observation, refresh demonstration and real screenshots still require a
+VSCode Extension Development Host run; they are not claimed by parser tests.
 
 ## Code style
 
@@ -275,9 +287,9 @@ other non-obvious constraints.
 
 ## Scope and anticipated changes
 
-Phase 1 includes `rect`, `circle`, `ellipse`, `line`, `text`, and `g`, and all
-specified commands. `box` and other shape types report the required unknown
-shape error. Plugin discovery and composite plugin types are deferred.
+Phase 2 adds optional stats/dir/box/dirty decorators through public registries.
+Disabling all optional extensions retains the six Phase 1 types and existing commands.
+Future providers and command packages use the same registration path.
 
 The SVG reader handles the supported element subset, nested groups, namespaces,
 text/CDATA, omitted IDs, and numeric geometry. It preserves extra attributes
@@ -290,9 +302,8 @@ elements or malformed input fail the read rather than partially replacing
 the current document. Formatting, comments and original XML prefixes are
 not preserved.
 
-Future GUI or agent input can execute commands through the same nullable-session contract. Future
-shape providers would replace the centralized factory; future command plugins
-would replace the command table. A different file format can replace the
+Future GUI or agent input can execute commands through the same nullable-session contract.
+Shape providers and command plugins now use the public registries. A different file format can replace the
 storage/codec boundary. A small injected document-store interface isolates file operations; a separate
 history-manager class is unnecessary while Session remains focused on lifecycle
 and history.
@@ -340,16 +351,19 @@ Real-time SVG updating through file on disk or local web port.
 12. Tree output now aligns compact geometry summaries, including rectangle w/h,
     text coordinate pairs and line endpoints. Show separates full geometry and
     styles onto indented lines. Regression tests cover both formats.
+13. Phase 2 review retained registry-based extension but adopted the user's correction
+    that actions own atomicity without a Session-level rollback journal. Handlers
+    prepare changes without mutating the live document. The Core/Builtins/Host
+    reorganization was withdrawn in favor of existing directories with small
+    extension/assembly additions. These decisions are now implemented and tested.
 
 ## Consistency check
 
-The source modules match the revised diagrams; concrete shapes and SvgShape live
-in `src/Graph/Shape/`. Command and Session may
-import the Action contract but never concrete action classes. Concrete action
-construction is private to the parser. Cli.nextCommand does not execute commands;
-main owns the current session. Session uses concrete Graph and Document types,
-with no remaining generic context/operation plumbing. Boundary tests enforce the
-import rules. Shared inverse behavior remains in GeometryAction and OrderAction.
+The diagrams now describe Phase 2. Parser/factory/decoder receive registries from
+assembly rather than importing concrete implementations. Only BuiltinCommands
+constructs built-in actions; Session and generic command delegation consume Action
+contracts. Independent plugins import only Extension/index.ts. Import-boundary tests
+and the final-tag transcript test enforce these changes and preserved behavior.
 
 ## Quality assurance
 
@@ -370,5 +384,5 @@ invokes `Execute`, without replacing the active document. Additional tests verif
 executable commands, CLI-only help, new-session initialization/read, fixed
 graph/document identities, injected storage and buffered Cli.nextCommand input.
 
-The assignment's remote push and `final` tag remain submission steps; the
-implementation does not create a final tag automatically.
+Remote submission, separate integration-commit evidence, the final `p2` tag and
+VSCode screenshots remain submission steps. No existing tag is moved automatically.

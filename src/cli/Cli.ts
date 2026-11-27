@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../Extension/ExtensionRegistry.js';
 import { createInterface } from 'node:readline';
 import type { Interface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
@@ -13,6 +14,7 @@ export class Cli {
   constructor(
     input: Readable,
     private readonly output: Writable,
+    private readonly extensions: ExtensionRegistry,
   ) {
     this.terminal =
       input === process.stdin &&
@@ -37,7 +39,7 @@ export class Cli {
       const line = await this.lines.next();
       if (line.done) return null;
       try {
-        const command = parseCommand(line.value, (message) => this.print(message));
+        const command = parseCommand(line.value, (message) => this.print(message), this.extensions);
         if (command) return command;
       } catch (error) {
         this.printError(error);

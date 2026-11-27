@@ -127,11 +127,88 @@ flowchart TD
 因此，优化减少的是重复生成 XML 的工作，并不意味着保存时间或内存开销
 只与修改的元素数量成正比。
 
-## 架构设计
+## Phase 2 架构与运行方式
+
+Phase 2 CLI 已实现。保留 Cli、Command、Action、Session、Graph、Document 的原有目录，
+仅增加 Extension（公开契约与注册表）、Plugin（宿主加载与适配器）、assemble.ts（组合根）
+及独立的 plugins 包。[architecture.md](architecture.md) 记录实际调用位置、依赖规则和五条 ADR。
+
+```sh
+npm run cli
+npm run cli -- --config plugins.config.json
+npm run cli -- --builtins-only
+npm run build
+node dist/main.js --config dist/plugins.config.json
+```
+
+前两种方式按相同顺序装入 stats、dir、box、modified-star。
+禁用可选插件时保留 Phase 1 命令、六种图形和输出；作为函数调用的 main 默认采用该兼容模式，
+显式传入第四个参数 `{}` 才启用代码选择的可选插件。
+构建包含 src 与独立插件，脚本复制插件清单并生成 dist/main.js 兼容入口。
+
+| 扩展接口         | 实际调用位置                                                                                     | 类实现                                      | 禁用及违反契约时的行为                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Command          | Cli/parseCommand.ts:parseCommand → ExtensionRegistry.command → parse                             | CommandDefinition、StatsCommand、DirCommand | 内置能力保留；缺失命令报 unknown command；参数错误在执行前报告，重复/无效定义拒绝激活   |
+| ShapeProvider    | CreateAction.Execute → ExtensionRegistry.create；SvgCodec.decodeSvg → shapeFromSvgElement → read | 六种 BuiltinShapeProvider 实例、BoxProvider | 缺失 box 时创建报未知类型、读入降级普通 g；子树 ID/结构无效或标记匹配歧义则整次失败     |
+| AttributeHandler | SetAction.Execute → handles/prepare → ChangePlanBuilder.build                                    | BoxAttributes                               | 无匹配时沿用各图形白名单；多匹配报 conflicting attribute handlers；失败不再进入默认处理 |
+| TreeDecorator    | TreeAction.Execute → TreeRenderer.render → suffix                                                | BoxTypeLabel、ModifiedStar                  | 无标签时基线字节不变；非字符串/多行后缀报 invalid tree decoration；异常不修改文档与历史 |
+
+接口定义在 src/Extension 中，经 Extension/index.ts 导出。插件只依赖这一公开边界及自身模块，
+不能访问可变 Session/Graph 内部实现。解析器、工厂和 SVG 解码器由装配处注入注册表，
+不自行创建具体内置实现。内置命令实例化具体动作的职责移到 Command/BuiltinCommands.ts。
+
+**动作原子性：** Execute/Revert 要么整体成功，要么不改变可观察状态。
+属性处理器只能读取冻结视图、提交变更建议；SetAction 在修改任何节点前准备并校验全部配置，
+成功后提交为一个 undo 单元。几何动作先准备全部叶子，结构操作先验证完整候选拓扑及容器策略。
+部分建议后抛错、后续属性无效及 undo/redo 准备失败均不改变文档、修订号、历史或 redo 分支。
+Session 仅在成功后更新游标，不承担修复部分动作的回滚职责，也不使用整图序列化快照。
+
+**box 与读回：** BoxShape 通过 ContainerShape 的通用能力维护必要的 rect/text 子部件，
+拒绝直接删除/移走必要子节点及解散自身，允许整体删除、移动和继续嵌套。
+整体新增子树先检查全部派生 ID。逻辑类型为 box，SVG/树标签仍为 g，带 data-kind="box"。
+提供者显式声明 marker 后才识别该元数据；无 box 插件时降级普通 g 并保留子树。
+装有插件但缺少必要子部件、类型错误或出现重复 ID 时，拒绝整个读入并保留原会话。
+
+**标签与 dirty：** 先完成原树行对齐，再按注册顺序追加标签；完整装配中 `(box)` 在 `*` 之前。
+ModifiedStar 在实例字段保存基线，比较内容而非单调递增的 XML 缓存修订号；新节点标记，
+子树修改传播至祖先。成功 init/read/save 更新基线，undo 回到保存内容时星号消失，保存失败不清除。
+保留 Phase 1 的 save/canvas 历史屏障，保存点测试为“保存 → 编辑 → undo”。
+
+**dir 的适配器：** DirCommand 是客户端，DirectoryReader 是目标接口，NodeDirectoryReader
+将 Node 文件系统 API 适配为该接口。命令独立负责排序和格式；两种装配注入同一适配器。
+列出进程 cwd 的直接子项，包含隐藏项；目录、文件、链接、其他项依次排列，组内按名称稳定比较。
+对应标记为 `[DIR]`、`[FILE]`、`[LINK]`、`[OTHER]`，后接两个空格，不遍历链接目标。
+无需 init，成功或失败均不改变 cwd、SVG 内容、路径、dirty、历史或 I/O 屏障。
+
+**双装配：** assemble.ts 是唯一枚举代码选择插件的组合根；PluginLoader 只按模块字符串加载。
+配置为有序 plugins 数组，每项支持 module、enabled、options；相对路径基于配置文件目录，
+包名按 Node 解析规则处理。enabled=false 完全跳过，options 原样交给 activate。
+两种方式都读取 package.json 的 contributes 清单并经过同一 PluginHost：暂存注册与订阅，
+检查类别内重名和声明/实际名称集合，全部成功才发布。失败只丢弃当前插件，保留已加载插件并继续。
+错误配置使用内置能力启动；顶层模块缺失与模块求值/依赖失败分别按需求诊断。
+观察者异常独立报告，不把已提交编辑伪装成失败动作。
+
+[会话输入](transcript) 仅包含命令和注释，SVG 输入单独存放。
+兼容性测试从 final 标签临时还原源码并逐字节对照，另验证 A/B 的保存读回及固定真实目录输出。
+`npm run metrics` 从 git 历史生成 [CLI 指标](../docs/metrics/README.md)，WORKTREE 报告为暂定值；
+最终提交/tag 完成后运行 `npm run metrics -- final p2`，不会自动创建或移动标签。
+
+**VSCode 独立包：** [SVG Tools](../extensions/svg-tools/README.md) 已实现 Explorer 文件标记和
+原生 Outline 的符号/定位提供者，可独立构建；解析测试覆盖嵌套、无 ID、编辑更新和不完整 XML。
+未直接复用 CLI 解码器，因为后者分配 ID、限制元素类型且不保留源码范围。
+VSCode 负责视图和调用注册的提供者，符号提供者承担语法节点到 DocumentSymbol 的适配。
+文件标记属于提供者驱动的界面附加信息，与经典“包装同接口对象”的 Decorator 结构不同；
+CLI 标签也是通过公共接口组合的有序管线。开发宿主中的实际刷新/定位演示和真实截图仍需手动完成，
+不会用需求截图代替运行证据。
+
+## Phase 1 架构说明（历史记录）
+
+以下正文保留 Phase 1 的模块与设计背景；下方 D2/SVG 已更新为实际 Phase 2 架构。
 
 [架构图](asset/architecture.d2)和[类图](asset/class_diagram.d2)
-展示了解析、命令、执行、图模型和文档之间的边界。
-另外提供了 [PlantUML 组件图](asset/architecture.puml)，满足作业对图示格式的要求。
+展示已实现的注册式扩展、原子动作、保留的模块边界和独立插件。
+PlantUML 组件图分别保留[Phase 1 架构](asset/architecture.puml)和
+[Phase 2 设计](asset/architecture-phase2.puml)，供重构前后对比。
 
 ![架构图](asset/architecture.svg)
 
@@ -288,10 +365,15 @@ SVG 读取器支持上述元素子集、嵌套组、命名空间、文本与 CDA
     CLI 解析仍留在边界；工厂持有的共享模式消除了重复的图形名称分发，无需向下传递 CLI 参数。
 12. Tree 输出改为对齐的紧凑几何摘要，包括矩形的 w/h、文本坐标对和线段端点。
     Show 将完整几何属性与样式分行缩进显示。回归测试覆盖两种格式。
+13. Phase 2 评审采纳注册式扩展，但按用户意见将原子性明确为动作自身的契约，
+    不引入 Session 级回滚日志；属性处理器仅准备变更，不能直接修改实时文档。
+    撤回 Core/Builtins/Host 大规模重排提案，保留现有目录，仅增加必要的扩展与装配边界。
+    随后按此方案完成实现，测试覆盖原子性、插件契约与基线兼容性。
 
 ## 一致性自查
 
-源代码模块与修订后的图示一致；具体图形和 SvgShape 位于 `src/Graph/Shape/`。
+以下自查保留 Phase 1 背景；Phase 2 当前规则见上方扩展点清单及 architecture.md。
+具体图形和 SvgShape 位于 `src/Graph/Shape/`。
 Command 和 Session 可以导入 Action 契约，但不能导入具体动作类。
 具体动作的构造是解析器的私有职责。Cli.nextCommand 不执行命令，main 持有当前会话。
 Session 使用具体 Graph 和 Document 类型，不再保留通用上下文或操作泛型层。
@@ -313,4 +395,5 @@ ID 分配冲突、流式 CLI 执行、需求中的 Unicode 流程图示例，以
 其他测试验证可执行命令、仅由 CLI 处理的帮助、初始化与读取时创建新会话、
 固定的图和文档身份、可注入存储，以及 Cli.nextCommand 对缓冲输入的处理。
 
-作业要求的远程推送和 `final` 标签仍属于提交步骤；程序不会自动创建最终标签。
+独立插件接入提交的差异证据、VSCode 真实截图、远程提交与最终 `p2` 标签仍属于提交步骤；
+程序不会自动创建或移动已有标签。

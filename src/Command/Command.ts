@@ -5,5 +5,5 @@ export interface Command {
   Execute(
     session: Session | null,
     storage: DocumentStore,
-  ): { readonly session: Session; readonly output: string[] };
+  ): { readonly session: Session | null; readonly output: string[] };
 }

@@ -1,10 +1,10 @@
 import { EditAction } from './EditAction.js';
 import type { Session } from '../Session/Session.js';
 import type { Placement } from '../Graph/Placement.js';
-import type { Group } from '../Graph/Shape/Group.js';
+import type { ContainerShape } from '../Graph/Shape/ContainerShape.js';
 /** Promote children into the parent while retaining the emptied group for undo. */
 export class UngroupAction extends EditAction {
-  private group?: Group;
+  private group?: ContainerShape;
   private previous?: Placement;
   private children: readonly string[] = [];
   constructor(private readonly id: string) {
@@ -23,8 +23,7 @@ export class UngroupAction extends EditAction {
   }
   Revert(session: Session): string[] {
     const document = session.graph;
-    document.insert(this.group!, this.previous!.parentId, this.previous!.index);
-    this.children.forEach((id) => document.reparent(id, this.id));
+    document.restoreGroup(this.group!, this.previous!, this.children);
     return [`g#${this.id} restored`];
   }
 }

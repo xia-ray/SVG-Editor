@@ -1,0 +1,8 @@
+{
+  "plugins": [
+    { "module": "./plugins/stats" },
+    { "module": "./plugins/dir" },
+    { "module": "./plugins/shape-box" },
+    { "module": "./plugins/modified-star" }
+  ]
+}

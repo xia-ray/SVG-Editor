@@ -6,6 +6,7 @@ export class SaveAction implements Action {
   constructor(private readonly path?: string) {}
   Execute(session: Session): string[] {
     session.document.save(session.graph, this.path);
+    session.extensions.notify({ type: 'saved', document: session.graph.view() });
     return [`saved to ${session.document.path} (${session.graph.size} elements)`];
   }
 }

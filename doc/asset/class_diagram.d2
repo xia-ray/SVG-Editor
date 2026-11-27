@@ -1,45 +1,82 @@
+# Implemented Phase 2 CLI contracts.
 direction: down
-Main: "main.ts" {
-  Loop: "currentSession: Session | null\nnextCommand -> Execute -> retain session"
+Title: "SVG editor - Phase 2 classes" {
+  shape: text
+  style.font-size: 26
 }
-Cli: "Cli" {
-  style.fill: "#eaf2ff"
-  IO: "Cli" {
+Extension: "Extension / public contracts" {
+  style.fill: "#eaf7ee"
+  Command: "Command (interface)" {
     shape: class
-    -reader: Interface
-    -lines: "AsyncIterator<string>"
-    -output: Writable
-    -closed: boolean
-    nextCommand(): "Promise<Command | null>"
-    print(message): void
-    printError(error): void
-    close(): void
+    name: string
+    syntax: string
+    parse(tokens): CommandInvocation
   }
-  Parser: "parseCommand / tokenize\nprivate definitions map\nconstructs concrete actions"
+  Invocation: "CommandInvocation (interface)" {
+    shape: class
+    Execute(nullableSession, services): "nullable session + output"
+  }
+  Provider: "ShapeProvider (interface)" {
+    shape: class
+    name: string
+    syntax: string
+    parseCreation(params): ShapeConfig
+    create(id, config, context): DetachedSubtree
+    read(element): DetachedSubtree
+  }
+  Handler: "AttributeHandler (interface)" {
+    shape: class
+    name: string
+    handles(targetView, attr): boolean
+    prepare(targetView, attr, value, builder): void
+  }
+  Decorator: "TreeDecorator (interface)" {
+    shape: class
+    name: string
+    suffix(rowView): string
+  }
+  Directory: "DirectoryReader (interface)" {
+    shape: class
+    read(path): "directory entries"
+  }
+  Registry: "ExtensionRegistry" {
+    shape: class
+    -commands: "Map<string, Command>"
+    -shapes: "Map<string, ShapeProvider>"
+    -attributes: "Map<string, AttributeHandler>"
+    -decorators: "ordered TreeDecorator instances"
+    lookup(category, name): contribution
+  }
 }
-Command: "Command" {
-  style.fill: "#eaf2ff"
-  Contract: "Command (interface)" {
+Plugin: "Plugin / host" {
+  style.fill: "#f2edff"
+  Module: "Plugin (interface)" {
     shape: class
-    Execute(nullableSession, storage): "session + output"
+    activate(stagingContext, options): void
   }
-  Delegate: "ActionCommand (abstract)" {
+  Host: "PluginHost" {
+    shape: class
+    load(plugin, manifest, options): void
+  }
+  Loader: "PluginLoader" {
+    shape: class
+    loadConfig(path): void
+    resolve(module, configDirectory): plugin
+  }
+  Adapter: "NodeDirectoryReader" {
+    shape: class
+    read(path): "directory entries"
+  }
+}
+Command: "Command / built-ins" {
+  style.fill: "#eaf2ff"
+  Definitions: "Built-in command definitions\nname + syntax + argument parsing"
+  Delegate: "SessionCommand" {
     shape: class
     -action: Action
-    Execute(nullableSession, storage): "session + output"
+    Execute(nullableSession, services): "session + output"
   }
-  Wrapper: "SessionCommand"
-  Init: "InitCommand" {
-    shape: class
-    -width: number
-    -height: number
-    Execute(nullableSession, storage): "new session + output"
-  }
-  Read: "ReadCommand" {
-    shape: class
-    -path: string
-    Execute(nullableSession, storage): "new session + output"
-  }
+  Lifecycle: "InitCommand / ReadCommand\ninstall new Session only after success"
 }
 Session: "Session" {
   style.fill: "#fff4df"
@@ -53,145 +90,132 @@ Session: "Session" {
     Execute(action): "string[]"
     Undo(): "string[]"
     Redo(): "string[]"
+    observe(listener): subscription
   }
 }
-Action: "Action" {
+Action: "Action / atomic editing" {
   style.fill: "#fff4df"
   Contract: "Action (interface)" {
     shape: class
     historyPolicy: "edit | barrier | preserve | control"
-    Execute(session): "string[]"
+    Execute(session): "string[]; atomic"
   }
   Reversible: "ReversibleAction (interface)" {
     shape: class
-    Revert(session): "string[]"
+    Revert(session): "string[]; atomic"
   }
-  Edit: "EditAction (abstract)" {
+  Set: "SetAction" {
     shape: class
-    Execute(session): "string[]"
-    Revert(session): "string[]"
+    -targetId: string
+    -attribute: string
+    -value: string
+    -inverse: PreparedChange
+    Execute(session): "dispatch -> prepare -> validate -> commit"
+    Revert(session): "prepare restoration -> validate -> commit"
   }
-  Edits: "Create / Delete / Move / Scale / Set\nGroup / Ungroup / AddTo / Front / Back"
-  Others: "Save / ResizeCanvas / QueryCanvas\nTree / Show / Undo / Redo"
+  Builder: "ChangePlanBuilder" {
+    shape: class
+    -proposals: "typed detached changes"
+    propose(change): void
+    build(view): PreparedChange
+  }
+  Prepared: "PreparedChange" {
+    shape: class
+    -forward: "validated replacements / placements"
+    -inverse: "exact old values / placements"
+    commit(): void
+  }
+  Others: "Existing edit/query/save actions\nExecute/Revert preserve atomicity"
 }
-Graph: "Graph" {
+Graph: "Graph / domain and rendering" {
   style.fill: "#eaf7ee"
   Model: "Graph" {
     shape: class
     -shapes: "Map<string, SvgShape>"
-    -roots: "string[] (ordered)"
-    -canvasWidth: number
-    -canvasHeight: number
+    -roots: "ordered string[]"
     find(id): SvgShape
-    insert(shape, parent, index): void
-    reparent(id, parent, index): void
-    group(id, members): void
-    ungroup(id): void
+    view(): ReadonlyGraph
+    insertSubtree(subtree, parent, index): void
+    -commitStructure(preparedTopology): void
   }
   Base: "SvgShape (abstract)" {
     shape: class
     id: "readonly string"
-    -parent: "string?"
+    kind: "extensible logical type"
+    tag: "serialized SVG tag"
     -config: ShapeConfig
     -element: XmlElement
-    move(dx, dy): void
-    scale(factor): void
-    applyAttributes(attrs): "previous ShapeAttrs"
-    restoreAttributes(attrs): void
     toSvgElement(): XmlElement
   }
-  Group: {
+  Container: "ContainerShape (abstract)" {
     shape: class
-    -children: "string[] (ordered)"
-    -graph: Graph
-    move(dx, dy): void
-    scale(factor): void
+    childIds: "readonly ordered IDs"
+    validateChildren(proposedChildren): void
+    validateDissolve(): void
   }
+  Group: "Group\nordinary container; Phase 1 rules"
   Leaves: "Rect / Circle / Ellipse / Line / Text"
-  Config: "ShapeConfig (abstract)" {
+  Providers: "Six built-in ShapeProvider classes"
+  Config: "ShapeConfig + ShapeAttr\ntyped immutable values; extensible kind"
+  Xml: "XmlElement\nrevision-based serialization caches"
+  Tree: "TreeRenderer" {
     shape: class
-    attributes(): "readonly ShapeAttr[]"
-    resolved(): ShapeConfig
-    withAttributes(attrs): ShapeConfig
+    -decorators: "readonly TreeDecorator[]"
+    render(view, id): string
   }
-  Configs: "RectConfig / CircleConfig / EllipseConfig\nLineConfig / TextConfig / GroupConfig"
-  Attr: "ShapeAttr (abstract)" {
-    shape: class
-    name: AttributeName
-    value: "number | string | null"
-  }
-  Attrs: "NumberAttr / StringAttr\nimmutable typed values"
-  Xml: "XmlElement" {
-    shape: class
-    -parent: "XmlElement?"
-    revision: number
-    serializedRevision: number
-    -cached: string
-    update(attrs, content): void
-    serialize(indent): string
-  }
-
 }
-Document: "Document" {
+Document: "Document + DocumentStore\npath changes only after successful save\nprovider-based candidate import"
+Plugins: "Independent optional packages" {
   style.fill: "#f2edff"
-  File: "Document" {
-    shape: class
-    -filePath: "string?"
-    -storage: DocumentStore
-    save(graph, path): void
-  }
-  Store: "DocumentStore (interface)" {
-    shape: class
-    read(path): "graph + warnings"
-    save(graph, path): void
-  }
+  Stats: "StatsCommand"
+  Dir: "DirCommand"
+  BoxProvider: "BoxProvider"
+  Box: "BoxShape\nrequired child policy; cannot dissolve"
+  Attributes: "BoxAttributes\nprepare rect fill / text label changes"
+  TypeLabel: "BoxTypeLabel"
+  Star: "ModifiedStar\nprivate baseline; observe committed changes"
 }
-Main.Loop -> Document.Store: supplies to Execute
-Main.Loop -> Cli.IO: nextCommand
-Main.Loop -> Command.Contract: Execute
-Cli.IO -> Cli.Parser: parse
-Cli.Parser -> Command.Wrapper: constructs
-Cli.Parser -> Command.Init: constructs
-Cli.Parser -> Command.Read: constructs
-Cli.Parser -> Graph.Configs: parses creation inputs
-Cli.Parser -> Graph.Attrs: parses set inputs
-Cli.Parser -> Action.Edits: constructs
-Cli.Parser -> Action.Others: constructs
-Command.Delegate -> Command.Contract: implements
-Command.Wrapper -> Command.Delegate: extends
-Command.Init -> Command.Contract: implements
-Command.Read -> Command.Contract: implements
+Extension.Command -> Extension.Invocation: creates per request
+Plugin.Loader -> Plugin.Host: same path as code assembly
+Plugin.Host -> Plugin.Module: activate in staging context
+Plugin.Host -> Extension.Registry: validate manifest then publish
+Plugin.Adapter -> Extension.Directory: implements
+Command.Definitions -> Extension.Command: implements
+Command.Definitions -> Command.Delegate: constructs
+Command.Delegate -> Extension.Invocation: implements
+Command.Lifecycle -> Extension.Invocation: implements
 Command.Delegate -> Action.Contract: holds interface
 Command.Delegate -> Session.State: Execute(action)
-Command.Init -> Session.State: creates
-Command.Read -> Session.State: creates
-Command.Init -> Graph.Model: creates
-Command.Init -> Document.File: creates
-Command.Read -> Document.Store: reads first
+Command.Lifecycle -> Session.State: creates
+Session.State -> Action.Reversible: "retains; Execute / Revert"
 Session.State -> Graph.Model: fixed reference
-Session.State -> Document.File: fixed reference
-Session.State -> Action.Reversible: history
+Session.State -> Document: fixed reference
 Action.Reversible -> Action.Contract: extends
-Action.Edit -> Action.Reversible: implements
-Action.Edits -> Action.Edit: extends
+Action.Set -> Action.Reversible: implements
 Action.Others -> Action.Contract: implements
-Action.Contract -> Session.State: Execute parameter
-Action.Edits -> Graph.Model: mutates
+Action.Set -> Extension.Handler: read-only match / prepare
+Extension.Handler -> Action.Builder: proposals only
+Action.Builder -> Action.Prepared: prepare and validate
+Action.Prepared -> Graph.Model: "atomic commit; no plugin callbacks"
 Graph.Model -> Graph.Base: owns by ID
-Graph.Group -> Graph.Base: extends
+Graph.Container -> Graph.Base: extends
+Graph.Group -> Graph.Container: extends
 Graph.Leaves -> Graph.Base: extend
-Graph.Group -> Graph.Model: resolves IDs
-Document.File -> Document.Store: delegates
-
-# No Session/Command/Action type parameters or specialization aliases.
-# Command imports only the Action interface; concrete action construction is in the parser.
-# Help is consumed by Cli. EOF alone produces null from nextCommand.
-
-Graph.Base -> Graph.Config: owns authoritative state
-Graph.Base -> Graph.Xml: owns derived XML
-Graph.Model -> Graph.Xml: owns root XML
-Graph.Configs -> Graph.Config: extends
-Graph.Config -> Graph.Attr: composed of
-Graph.Attrs -> Graph.Attr: extends
-Action.Edits -> Graph.Config: CreateAction input
-Action.Edits -> Graph.Attr: SetAction input and inverse values
+Graph.Base -> Graph.Config: authoritative values
+Graph.Base -> Graph.Xml: derived cache
+Graph.Model -> Graph.Xml: root cache
+Graph.Providers -> Extension.Provider: implement
+Graph.Tree -> Extension.Decorator: ordered suffixes
+Document -> Extension.Provider: reconstruct before installation
+Plugins.Stats -> Extension.Command: implements
+Plugins.Dir -> Extension.Command: implements
+Plugins.Dir -> Extension.Directory: injected client
+Plugins.BoxProvider -> Extension.Provider: implements
+Plugins.Box -> Graph.Container: extends public abstraction
+Plugins.BoxProvider -> Plugins.Box: builds detached subtree
+Plugins.Attributes -> Extension.Handler: implements
+Plugins.TypeLabel -> Extension.Decorator: implements
+Plugins.Star -> Extension.Decorator: implements
+# Implementations are accessed through Extension/index.ts public exports.
+# No handler has direct mutable Graph/Session access.
+# Post-commit notifications are read-only; observer failures cannot fail committed edits.

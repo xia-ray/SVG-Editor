@@ -8,26 +8,36 @@ export abstract class GeometryAction extends EditAction {
   constructor(protected readonly id: string) {
     super();
   }
-  protected abstract apply(shape: SvgShape): void;
+  protected abstract validate(shape: SvgShape): void;
+  protected abstract prepare(shape: SvgShape): () => void;
   protected abstract summary(shape: SvgShape): string;
   Execute(session: Session): string[] {
     const document = session.graph;
     const shape = document.find(this.id);
+    this.validate(shape);
     const previous: typeof this.previous = [];
+    const replacements: (() => void)[] = [];
     const collect = (node: SvgShape): void => {
       const values = node.geometryValues();
-      if (Object.keys(values).length) previous.push({ id: node.id, values });
+      if (!node.isContainer) {
+        previous.push({ id: node.id, values });
+        replacements.push(this.prepare(node));
+      }
       node.childIds.forEach((id) => collect(document.find(id)));
     };
     collect(shape);
-    this.apply(shape);
+    const message = this.summary(shape);
+    replacements.forEach((replace) => replace());
     this.previous = previous;
-    return [this.summary(shape)];
+    return [message];
   }
   Revert(session: Session): string[] {
     // Restore only geometry touched by this action, avoiding floating-point inverse drift.
-    for (const previous of this.previous)
-      session.graph.find(previous.id).restoreGeometry(previous.values);
-    return [`${session.graph.find(this.id).label} geometry restored`];
+    const replacements = this.previous.map((previous) =>
+      session.graph.find(previous.id).prepareGeometry(previous.values),
+    );
+    const message = `${session.graph.find(this.id).label} geometry restored`;
+    replacements.forEach((replace) => replace());
+    return [message];
   }
 }

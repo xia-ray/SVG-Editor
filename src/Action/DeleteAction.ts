@@ -13,10 +13,10 @@ export class DeleteAction extends EditAction {
     return [`${label} deleted`];
   }
   Revert(session: Session): string[] {
+    const shape = this.removed!.nodes[0]!;
+    const parent = this.removed!.placement.parentId;
+    const message = `${shape.label} restored into ${parent === null ? 'svg' : session.graph.find(parent).label}`;
     session.graph.restoreSubtree(this.removed!);
-    const shape = session.graph.find(this.id);
-    return [
-      `${shape.label} restored into ${shape.parentId === null ? 'svg' : session.graph.find(shape.parentId).label}`,
-    ];
+    return [message];
   }
 }

@@ -12,12 +12,15 @@ export abstract class OrderAction extends EditAction {
   }
   Execute(session: Session): string[] {
     const document = session.graph;
-    this.previous = document.placement(this.id);
+    const previous = document.placement(this.id);
+    const message = `${document.find(this.id).label} moved to ${this.front ? 'front' : 'back'}`;
     document.reorder(this.id, this.front);
-    return [`${document.find(this.id).label} moved to ${this.front ? 'front' : 'back'}`];
+    this.previous = previous;
+    return [message];
   }
   Revert(session: Session): string[] {
+    const message = `${session.graph.find(this.id).label} order restored`;
     session.graph.reparent(this.id, this.previous!.parentId, this.previous!.index);
-    return [`${session.graph.find(this.id).label} order restored`];
+    return [message];
   }
 }

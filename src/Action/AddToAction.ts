@@ -14,12 +14,14 @@ export class AddToAction extends EditAction {
     const document = session.graph;
     document.container(this.containerId);
     const previous = document.placement(this.id);
+    const message = `${document.find(this.id).label} moved into g#${this.containerId}`;
     document.reparent(this.id, this.containerId);
     this.previous = previous;
-    return [`${document.find(this.id).label} moved into g#${this.containerId}`];
+    return [message];
   }
   Revert(session: Session): string[] {
+    const message = `${session.graph.find(this.id).label} parent and order restored`;
     session.graph.reparent(this.id, this.previous!.parentId, this.previous!.index);
-    return [`${session.graph.find(this.id).label} parent and order restored`];
+    return [message];
   }
 }
