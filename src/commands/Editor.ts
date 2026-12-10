@@ -37,7 +37,7 @@ export class Editor {
       const path = file ?? this.path;
       if (!path) throw new Error("no file path. use 'save <file.svg>' first");
       this.files.save(path, doc);
-      this.path = path;
+      this.path ??= path;
       this.barrier();
       return "saved to " + path + " (" + doc.count + " elements)";
     });
