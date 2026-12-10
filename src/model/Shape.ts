@@ -43,7 +43,7 @@ export abstract class Shape {
 
   // External SVG can carry presentation and namespace attributes outside the CLI whitelist.
   importAttribute(key: string, value: string): void {
-    if (this.geometry.includes(key)) this.set(key, value);
+    if (this.geometry.includes(key)) this.set(key, value.replace(/px$/, ""));
     else this.attributes.set(key, value);
   }
 
@@ -64,8 +64,10 @@ export abstract class Shape {
   scale(factor: number): void {
     SvgValue.positive(factor, "scale factor must be positive");
     if (this.attribute("transform")) {
-      this.prependTransform("scale(" + factor + ")");
-      return;
+      // Geometry changes below as well. Conjugate the local transform so its
+      // translation scales once, even when several groups are nested.
+      const inverse = SvgValue.number(String(1 / factor));
+      this.attributes.set("transform", "scale(" + factor + ") " + this.attribute("transform") + " scale(" + inverse + ")");
     }
     for (const key of this.geometry) this.set(key, String(this.coordinate(key) * factor));
     for (const child of this.children) child.scale(factor);
