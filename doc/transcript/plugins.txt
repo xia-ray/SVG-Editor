@@ -1,0 +1,13 @@
+# Directory contents stay fixed throughout this session.
+dir
+init
+stats
+create box demo 0 0 40 40 "Start"
+stats
+set demo fill green
+dir
+undo
+tree demo
+redo
+tree demo
+stats

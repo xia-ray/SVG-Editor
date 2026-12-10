@@ -1,0 +1,2 @@
+doc/transcript/*.stdout -text -whitespace
+doc/transcript/*.txt text eol=lf

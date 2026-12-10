@@ -38,8 +38,10 @@ function measure(ref) {
 
 const target = process.argv[2] ?? "HEAD";
 const revisions = ["final", "final-codex", target];
+const measuredTree = git("ls-tree", "-r", target).split("\n").filter(line => /\t(?:src|plugins|extension\/src)\/.*\.ts$/.test(line)).join("\n");
+const sourceId = require("node:crypto").createHash("sha256").update(measuredTree).digest("hex").slice(0, 16);
 const records = revisions.map(measure);
-const lines = ["# CLI 重构指标", "", "运行版本 " + git("rev-parse", target).trim() + "。仅统计 Git 树中的生产 TypeScript 文件。物理行含空行和注释；圈复杂度为有实现的函数数量加分支、循环、catch、case、条件表达式和短路运算符数量。VS Code 单列。", "",
+const lines = ["# CLI 重构指标", "", "生产源码指纹 " + sourceId + "。仅统计 Git 树中的生产 TypeScript 文件。物理行含空行和注释；圈复杂度为有实现的函数数量加分支、循环、catch、case、条件表达式和短路运算符数量。VS Code 单列。", "",
   "| 范围 | final 行/复杂度 | final-codex 行/复杂度 | 当前 行/复杂度 | 复杂度增量对 final / final-codex |",
   "| --- | ---: | ---: | ---: | ---: |"];
 for (const group of ["内核", "装配处", "插件", "CLI 合计", "VS Code"]) {

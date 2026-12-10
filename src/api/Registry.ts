@@ -38,6 +38,12 @@ export class Registry {
     let open = true;
     const register: PluginContext["register"] = <K extends Category>(category: K, item: Contributions[K]) => {
       if (!open || !categories.includes(category) || !item?.name) throw new Error("invalid registration");
+      const methods = {
+        shapes: ["create", "empty"], commands: ["run"], attributes: ["handles", "apply"], decorators: ["suffix"],
+      }[category];
+      if (typeof item.name !== "string" || !methods.every(key => typeof Reflect.get(item, key) === "function")) {
+        throw new Error("invalid registration: " + category + "/" + item.name);
+      }
       const key = category + "/" + item.name;
       if (this.items[category].has(item.name) || registered.has(key)) {
         duplicate = "duplicate registration: " + key;
@@ -47,8 +53,12 @@ export class Registry {
       pending.push(() => this.items[category].set(item.name, item));
     };
     try {
-      const result = plugin.activate({ register }, options);
-      if (result !== undefined) throw new Error("activate must return void synchronously");
+      const result: unknown = plugin.activate({ register }, options);
+      if (result !== undefined) {
+        // Drain a rejected asynchronous activation after rejecting its transaction.
+        if (result instanceof Promise) void result.catch(() => {});
+        throw new Error("activate must return void synchronously");
+      }
     } catch (error) {
       if (duplicate) throw new Error(duplicate);
       throw new Error("plugin failed to activate: " + manifest.name + " (" + (error instanceof Error ? error.message : error) + ")");

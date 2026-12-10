@@ -1,0 +1,22 @@
+svg-editor 0.1 — type 'help' for commands
+svg> svg> [DIR]  assets
+[FILE]  .note
+[FILE]  other.svg
+svg> canvas 800x600 created
+svg> (total 0, containers 0)
+svg> box#demo created (g#demo + rect#demo-rect + text#demo-label)
+svg> rect: 1  text: 1  (total 2, containers 1)
+svg> box#demo fill propagated to demo-rect
+svg> [DIR]  assets
+[FILE]  .note
+[FILE]  other.svg
+svg> box#demo fill restored: #4a90d9
+svg> g#demo (box) *
+├── rect#demo-rect  x=0 y=0 w=40 h=40  fill=#4a90d9 *
+└── text#demo-label  (20,25) "Start" *
+svg> box#demo fill propagated to demo-rect
+svg> g#demo (box) *
+├── rect#demo-rect  x=0 y=0 w=40 h=40  fill=green *
+└── text#demo-label  (20,25) "Start" *
+svg> rect: 1  text: 1  (total 2, containers 1)
+svg> 

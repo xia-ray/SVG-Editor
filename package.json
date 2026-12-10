@@ -2,13 +2,13 @@
   "name": "svg-editor",
   "version": "0.1.0",
   "private": true,
-  "description": "Phase 1 SVG command-line editor",
+  "description": "Extensible SVG command-line editor and VS Code extension",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "build:extension": "tsc -p extension && esbuild extension/src/extension.ts --bundle --platform=node --external:vscode --outfile=extension/dist/extension.js",
     "precli": "npm run --silent build",
     "cli": "node dist/src/cli/main.js",
-    "test": "npm run --silent build && npm run --silent build:extension && node --test"
+    "test": "npm run --silent build && npm run --silent build:extension && node --test \"test/*.test.cjs\""
   },
   "engines": {
     "node": ">=22"

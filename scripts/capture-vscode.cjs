@@ -22,7 +22,7 @@ async function capture(executable) {
   }));
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  env.VSCODE_PORTABLE = path.dirname(profile) === os.tmpdir() ? path.join(profile, "portable") : undefined;
+  env.VSCODE_PORTABLE = path.join(profile, "portable");
   fs.mkdirSync(env.VSCODE_PORTABLE, { recursive: true });
   const portableData = path.join(env.VSCODE_PORTABLE, "user-data");
   fs.mkdirSync(portableData, { recursive: true });
