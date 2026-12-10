@@ -1,4 +1,129 @@
-# Phase 1 · SVG 命令行编辑器
+# SVG 编辑器 · Phase 2
+
+## 启动与复现
+
+需要 Node.js 22 或以上。在仓库根目录执行：
+
+```sh
+npm ci
+npm run cli
+npm run cli -- --config plugins.config.json
+npm run cli -- --base
+npm test
+```
+
+前三个 CLI 入口分别使用代码装配、配置装配和本分支 Phase 1 能力。进入 CLI 后可用 `help` 查看实际装载的命令。输入 `init`、`create box n 10 20 160 60 "开始"`、`tree`、`stats` 即可检查复合图形、类型标签、修改标记和计数；`dir` 在建画布之前也可执行。
+
+[完整命令与输出夹具](transcript/) · [生产文件清单、行数与复杂度](../docs/metrics/current.md) · [框架里程碑指标](../docs/metrics/framework.md)
+
+## CLI 重构与依赖
+
+Phase 1 的模块图保存在下方「Phase 1 架构方案」。原来的 Editor 内列举命令，ShapeFactory 枚举类型。Phase 2 把这两张表移到了基础插件。宿主决定启用哪些扩展；会话、树与 XML 编解码器通过接口和注册实例完成分派。
+
+```plantuml
+@startuml
+package "src/cli + src/host\n启动与装配" as host
+package "plugins/base\n基础命令和六种图形提供者" as base
+package "plugins/stats, dir, box, tree-star" as optional
+package "src/api\n领域 API、四个接口与 Registry" as api
+package "src/commands\n会话与事务" as session
+package "src/io\nSVG 读写" as io
+package "src/model\nDrawing、Group、Shape 等" as model
+host --> base
+host --> optional : 代码装配或按配置解析
+host --> session
+host --> api
+base --> api
+optional --> api
+session --> api
+session --> io
+session --> model
+io --> api
+io --> model
+api --> model
+@enduml
+```
+
+插件只从 `src/api/index.ts` 访问公共领域类型与契约。加载器不导入插件包。每个 Editor 持有自己的 Registry、历史与保存点。六个基础 ShapeProvider 是六个 StandardShape 实例，分别组合一个具体图形构造器。新增类型可采用独立的提供者与图形子类。
+
+### 扩展点清单
+
+接口定义在 `src/api/contracts.ts`。下表中的异常由 REPL 加上 `error:` 前缀。所有类别在注册时检查必要回调，拒绝同类重名；清单校验见 ADR 4。
+
+| 接口与职责 | 调用点 | 实现 | 缺省行为与契约错误 |
+| --- | --- | --- | --- |
+| ShapeProvider 创建、读回、验证一种图形 | `src/commands/Editor.ts · create/edit`；`src/io/SvgCodec.ts · decode` | `plugins/base/StandardShape.ts`；`plugins/box/BoxProvider.ts` | 未注册类型报 `unknown shape type`；未知复合标记按 XML 标签读回。创建结果须保留请求的 id、kind、tag，否则报 `invalid shape provider`。子树 id 冲突或 validate 异常回滚。 |
+| Command 提供名字、语法、参数个数与执行逻辑 | `src/commands/Editor.ts · execute/help` | `BuiltinCommand`、`Stats`、`Dir` | 未加载则从 help 消失，执行报 `unknown command`。参数个数错误报 `usage`，返回非字符串报 `invalid command result`。查询命令只读，修改须调用 Session 的事务接口。 |
+| TreeDecorator 提供一行的标签 | `src/commands/Editor.ts · tree`；`src/model/Drawing.ts · tree` 遍历根和子节点 | `BoxLabel`、`ModifiedStar` | 无命中返回空串。无装饰器时输出沿用本分支 Phase 1 的所有字节。非字符串或多行标签报 `invalid tree decoration`。 |
+| AttributeHandler 选择目标属性并在草稿上执行修改 | `plugins/base/Edits.ts · set` → `src/commands/Editor.ts · handler` → `src/api/Registry.ts · handler` | `BoxAttributes` 处理 fill 与 label | 无命中沿用图形白名单，未定义属性报 `unknown attribute`。多命中报 `ambiguous attribute handlers`。处理器抛错或返回无效反馈时拒绝整次编辑。 |
+
+### 两种装配
+
+代码入口为 `src/host/codePlugins.ts`，向 PluginLoader.install 传入插件对象、包清单及可选 options。配置入口为 `PluginLoader.load`；文件结构见仓库根的 `plugins.config.json`：
+
+```json
+{
+  "plugins": [
+    { "module": "./plugins/box" },
+    { "module": "./plugins/stats", "enabled": false },
+    { "module": "./plugins/dir", "options": {} }
+  ]
+}
+```
+
+配置数组从前到后处理，省略 enabled 即启用。相对路径从配置文件所在目录解析，包名由 Node 的 createRequire 解析。插件目录提供 package.json、可加载的包入口、default 插件对象及同步 activate 方法。两种入口都把 options 原样传给 activate 的第二个参数，并通过同一个 Registry.install 提交。内置基础包先激活。无效配置只启用基础能力；单个插件加载失败时，保留成功的插件并处理后续条目。
+
+### ADR 1 · 属性与事务
+
+handles 接收当前草稿中的 Shape 和属性名，只作匹配。apply 通过公开的 Box.frame、Box.caption 和 Shape.set 修改部件，并返回 done/undone 反馈。多个命中在 apply 之前一律拒绝，避免改变安装顺序就改变填充色。一次 set 建立一个 EditCommand；即使修改两个部件也只有一个前后快照。执行在草稿上完成，通过反馈与子树验证才提交。异常时不替换文档，不移动撤销栈或重做栈。测试在第一次修改后注入异常，并继续 redo 和 undo 验证历史。
+
+### ADR 2 · 复合图形与读回
+
+Box 的直接子节点必须包含 Rect 类型的 `<id>-rect` 和 Text 类型的 `<id>-label`，允许额外子节点和嵌套 box。Drawing.add 检查整棵新增子树与现有文档的 ID。普通编辑结束前再调用提供者验证，可整体删除或移动 box；单独删除、移走或重新分组必要部件会失败。ungroup 通过组的公开策略拒绝拆解 box。
+
+保存为带 `data-kind="box"` 的 SVG g。装有匹配提供者时自底向上构造并验证，缺少部件或类型错误拒绝整次 read。未安装时读取为普通组，同时保留标记和子图形，仍可由 SVG 阅读器显示。重复 id 在解析阶段就拒绝，原文档和历史均保留。
+
+### ADR 3 · 保存点、祖先与标签顺序
+
+init/read/save 成功时建立基线。ModifiedStar 实例比较当前节点的类型、属性、文本、父节点和子节点顺序；根还比较画布属性与尺寸。新增节点立即加星。子树发生变化时逐级标记祖先，因此删除最后一个子节点仍会使父节点显示变化。撤销回到保存时的内容，即使经过不同编辑命令，也会消星。缓存属于每个装饰器实例。多个非空标签按注册顺序追加；默认顺序产生 `g#n (box) *`。查询、失败编辑与失败保存不建立保存点。
+
+### ADR 4 · 加载、校验与失败隔离
+
+每次激活只发给插件一个临时注册上下文。待激活返回，比较 manifest.contributes 的 shapes、commands、decorators、attributes 中的类别和名称；没有声明的类别为空。全部匹配才发布。上下文随激活结束关闭，重复项拒绝当前插件。模块无法解析报 `plugin not found`，缺 default 报 `plugin has no default export`。模块求值、依赖或 activate 失败报 `plugin failed to activate`。清单不符报 `plugin manifest mismatch` 并列出声明与实收项，重名报 `duplicate registration`。配置本身无法读取、解析或条目结构错误时报 `invalid plugin config`。
+
+### dir 的适配器与 stats 的遍历
+
+Dir 是客户端，Directory 是目标接口（cwd、entries）。NodeDirectory 是对象适配器，将 Node 的 process.cwd 与 fs.readdirSync/Dirent 转成名称与目录标志。Dir 负责输出格式。排序先目录后文件，各组按 UTF-16 字符串序比较。隐藏项参与排序，符号链接与其他非目录项统一按 FILE 列出，不跟随链接。测试用内存替身模拟拒绝读取，再用临时目录验证真实适配器。stats 对子节点进行有序深度优先遍历，Map 保存叶子类型首次出现顺序；box 与普通组都计入容器，内部叶子照常计数。
+
+### 过程记录与验收
+
+| 提交 | 可核验的里程碑 |
+| --- | --- |
+| `f2c095d` | VS Code 扩展、真实截图、位置与异常输入测试 |
+| `19a9c91` | 四个扩展点、公共领域 API、基础插件及装配；Phase 1 回归通过 |
+| `1309b2b` | 独立 stats 与 dir、目录适配器、加载失败测试和首次指标 |
+| `d8f0dce` | 方式 A 新增 box 包、一个独立测试，只修改已有的 codePlugins.ts |
+| `cdfa58a` | 方式 B 在已安装 box 的前提下只改配置启用它 |
+| `3240962` | 新增独立 modified-star，与 box 标签并存 |
+| `7120970` | 补足处理器冲突、失败回滚、原始字节对照和契约错误测试 |
+
+两次 box 接入无需更改依赖元数据。可在仓库根目录运行以下检查。先列出实际存在的目录，然后检查变更清单及排除新增插件后的差异。两条核心路径差异检查均为空。
+
+```sh
+git ls-tree -d --name-only d8f0dce:src
+git ls-tree -d --name-only d8f0dce:plugins
+git diff --name-status d8f0dce~1 d8f0dce
+git diff d8f0dce~1 d8f0dce -- src/api src/commands src/model src/io src/host/PluginLoader.ts plugins ':(exclude)plugins/box/**'
+git diff --name-status cdfa58a~1 cdfa58a
+git diff cdfa58a~1 cdfa58a -- src plugins
+rg -n 'import|require|switch' src/host/PluginLoader.ts
+```
+
+**基线选择。** 从 Git 归档实际运行 `final` 和本分支 Phase 1 提交 `final-codex`，保存了两份原始 stdout。`final` 属于另一实现，已有差异包括启动横线、树列间距和 move/undo 的反馈文字。禁用可选插件时本次实现逐字节匹配 `final-codex`。两个历史标签的原始差异可用 `git diff --no-index doc/transcript/final.stdout doc/transcript/final-codex.stdout` 查看。本分支交付标签按约定使用 `p2-codex`。
+
+**测试与指标。** `npm test` 编译 CLI 和扩展后运行全部测试。三组输入覆盖 Phase 1 基础会话、box 流程图以及 stats/dir。输入和原始 stdout 分开存放。测试在同一临时目录运行两种装配，恢复会写文件的会话的初始输入；dir 会话保持目录内容固定，日志仅在内存中。对两种装配比较 stdout 字节及写出的 SVG。插件另有独立测试，对加载、历史、部件校验、保存点和失败恢复做针对性断言。指标脚本通过 Git 读取源码，用 TypeScript AST 计数。运行 `node scripts/metrics.cjs p2-codex docs/metrics/current.md` 可重新生成最终清单；VS Code、测试、第三方库和构建产物均不计入 CLI 增量。
+
+**协作修正。** 第一版的会话回放只比较规范示例中可见的内容，对空白进行了规范化；验收时增加未经规范化的 stdout 和两个历史标签的实际对照。装配过程中也增加了在发布注册前检查必要回调、区分“找不到顶层包”和“包内依赖出错”的测试。这样一个错误包不会让用户误以为其余插件也未加载。
 
 ## Phase 2 · VS Code 扩展
 
@@ -11,7 +136,7 @@
 
 复用评估：沿用 Phase 1 的 saxes 解析依赖。CLI 模型会补 id，只接受已知图形，并丢弃源位置；大纲应保留匿名元素、未知标签和当前缓冲区的源码范围。扩展独立构建轻量符号树，解析失败返回空列表。用 `npm test` 覆盖嵌套、匿名、多行、编辑更新和未完成 XML；`node scripts/capture-vscode.cjs "<Code 可执行文件>"` 在独立配置中复现两张真实截图。
 
-## 运行
+## Phase 1 运行
 
 在工程根目录使用 Node.js 22 或更高版本执行以下命令。进入 `svg>` 后，输入 `help` 查看语法。CLI 也能从标准输入逐行回放脚本。
 
@@ -31,7 +156,7 @@ save flow.svg
 
 用浏览器打开生成的 `flow.svg` 即可预览。读入文件后，`save` 默认写回读入路径，`save <路径>` 可另存副本。新建文档第一次显式保存时建立默认路径。
 
-## 架构方案
+## Phase 1 架构方案
 
 | 目录 | 职责 |
 | --- | --- |
