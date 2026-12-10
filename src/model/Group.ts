@@ -16,6 +16,8 @@ export class Group extends Shape {
     this.members.splice(at, 1);
   }
 
+  assertUngroupable(): void {}
+
   protected blank(): Group {
     const copy = new Group(this.id);
     for (const child of this.members) copy.insert(child.clone());

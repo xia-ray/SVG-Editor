@@ -7,9 +7,10 @@
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
-    "rootDir": "src",
+    "rootDir": ".",
+    "resolveJsonModule": true,
     "outDir": "dist",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "plugins/**/*.ts"]
 }

@@ -1,0 +1,11 @@
+export * from "./contracts";
+export { Shape } from "../model/Shape";
+export { Drawing } from "../model/Drawing";
+export { Group } from "../model/Group";
+export { Rect } from "../model/Rect";
+export { Text } from "../model/Text";
+export { Circle } from "../model/Circle";
+export { Ellipse } from "../model/Ellipse";
+export { Line } from "../model/Line";
+export { SvgValue } from "../model/SvgValue";
+export type { Edit, Feedback } from "../commands/EditCommand";

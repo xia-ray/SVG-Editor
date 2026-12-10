@@ -15,6 +15,7 @@ export class EditCommand {
   execute() {
     const drawing = this.before.clone();
     const feedback = this.operation(drawing, this.args);
+    if (typeof feedback?.done !== "string" || typeof feedback.undone !== "string") throw new Error("invalid edit feedback");
     this.result = { drawing, feedback };
     return { drawing, message: feedback.done };
   }

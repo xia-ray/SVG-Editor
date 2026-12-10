@@ -2,7 +2,7 @@ import { SaxesParser } from "saxes";
 import { Drawing } from "../model/Drawing";
 import { Group } from "../model/Group";
 import { Shape } from "../model/Shape";
-import { ShapeFactory } from "../model/ShapeFactory";
+import { Registry } from "../api/Registry";
 import { SvgValue } from "../model/SvgValue";
 import { Text } from "../model/Text";
 
@@ -14,6 +14,8 @@ interface Element {
 }
 
 export class SvgCodec {
+  constructor(private readonly registry: Registry) {}
+
   private static readonly namespace = "http://www.w3.org/2000/svg";
 
   decode(xml: string): { drawing: Drawing; warnings: string[] } {
@@ -65,9 +67,11 @@ export class SvgCodec {
         reserved.add(id);
         warnings.push("warning: assigned id " + id + " to unnamed <" + element.tag + ">");
       }
-      const shape = ShapeFactory.empty(element.tag, id);
+      const provider = this.registry.reader(element.tag, element.attributes.get("data-kind"));
+      const shape = provider.empty(id);
+      if (shape.id !== id || shape.tag !== element.tag) throw new Error("invalid shape provider: " + provider.name);
       for (const [key, value] of element.attributes) {
-        if (key !== "id") shape.importAttribute(key, value);
+        if (key !== "id" && !(key === "data-kind" && shape.kind !== shape.tag)) shape.importAttribute(key, value);
       }
       if (shape instanceof Text) shape.set("text", element.content);
       else if (element.content.trim()) throw new Error("unexpected text in <" + element.tag + ">");
@@ -75,6 +79,7 @@ export class SvgCodec {
         if (!(shape instanceof Group)) throw new Error("unexpected child of <" + element.tag + ">");
         shape.insert(build(child));
       }
+      provider.validate?.(shape);
       return shape;
     };
     if (root.content.trim()) throw new Error("unexpected text in <svg>");
@@ -100,6 +105,7 @@ export class SvgCodec {
     const lines = ['<?xml version="1.0" encoding="UTF-8"?>', "<svg" + this.attributes(root) + ">"];
     const visit = (shape: Shape, indent: string): void => {
       const attrs = new Map([["id", shape.id], ...shape.entries]);
+      if (shape.kind !== shape.tag) attrs.set("data-kind", shape.kind);
       const start = indent + "<" + shape.tag + this.attributes(attrs);
       if (shape instanceof Text) lines.push(start + ">" + this.escape(shape.content) + "</text>");
       else if (!shape.children.length) lines.push(start + "/>");

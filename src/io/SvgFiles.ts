@@ -5,7 +5,7 @@ import { Drawing } from "../model/Drawing";
 import { SvgCodec } from "./SvgCodec";
 
 export class SvgFiles {
-  private readonly codec = new SvgCodec();
+  constructor(private readonly codec: SvgCodec) {}
 
   read(path: string): { drawing: Drawing; warnings: string[] } {
     let xml: string;

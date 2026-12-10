@@ -16,7 +16,9 @@ export abstract class Shape {
     SvgValue.xml(id);
   }
 
-  get label(): string { return this.tag + "#" + this.id; }
+  get kind(): string { return this.tag; }
+  get label(): string { return this.kind + "#" + this.id; }
+  get creationMessage(): string { return this.label + " created"; }
   get children(): readonly Shape[] { return []; }
   get content(): string { return ""; }
   get entries(): ReadonlyMap<string, string> { return this.attributes; }

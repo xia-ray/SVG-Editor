@@ -4,12 +4,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { Editor } = require("../dist/commands/Editor");
-const { Tokenizer } = require("../dist/cli/Tokenizer");
-const { SvgCodec } = require("../dist/io/SvgCodec");
+const { baseRegistry, createEditor } = require("../dist/src/host/assembly");
+const { Tokenizer } = require("../dist/src/cli/Tokenizer");
+const { SvgCodec } = require("../dist/src/io/SvgCodec");
 
 function session() {
-  const editor = new Editor();
+  const editor = createEditor(undefined, undefined, true);
   return line => editor.execute(Tokenizer.split(line));
 }
 
@@ -20,7 +20,7 @@ function directory(t) {
 }
 
 function repl(commands, cwd) {
-  const result = spawnSync(process.execPath, [require.resolve("../dist/cli/main")], {
+  const result = spawnSync(process.execPath, [require.resolve("../dist/src/cli/main"), "--base"], {
     input: commands.join("\n") + "\n", encoding: "utf8", cwd,
   });
   assert.equal(result.status, 0, result.stderr);
@@ -41,7 +41,7 @@ for (const [index, title] of ["typical session", "two-node flowchart"].entries()
     const normalize = value => value.trimEnd().replace(/ {2,}/g, " ").replace(/(line#arrow1 [^\n]*) stroke=black/g, "$1");
     steps.forEach(([_, command, expected], i) => assert.equal(normalize(output[i]), normalize(expected), command));
     const saved = fs.readFileSync(path.join(dir, index ? "flowchart.svg" : "demo.svg"), "utf8");
-    const { drawing, warnings } = new SvgCodec().decode(saved);
+    const { drawing, warnings } = new SvgCodec(baseRegistry()).decode(saved);
     assert.equal(drawing.count, index ? 8 : 5);
     assert.deepEqual(warnings, []);
   });
@@ -142,7 +142,7 @@ test("overflow midway through a recursive edit rolls back every child", () => {
 });
 
 test("SVG reserves explicit IDs before assigning names and round-trips external attributes and text", () => {
-  const codec = new SvgCodec();
+  const codec = new SvgCodec(baseRegistry());
   const xml = '<s:svg xmlns:s="http://www.w3.org/2000/svg" width="32px" height="24" viewBox="-1 -2 32 24">' +
     '<s:g transform="translate(2,1)" fill="red"><s:rect/><s:rect id="rect1" width="3px"/>' +
     '<s:text x="1" font-size="12">  &amp; 文 <![CDATA[<x>]]>&#13;\n</s:text></s:g></s:svg>';

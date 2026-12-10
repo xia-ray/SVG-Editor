@@ -1,16 +1,12 @@
-import { Drawing } from "../model/Drawing";
-import { ShapeFactory } from "../model/ShapeFactory";
-import { SvgValue } from "../model/SvgValue";
-import { Text } from "../model/Text";
-import { Feedback } from "./EditCommand";
+import { Drawing, Session, SvgValue, Text, Feedback } from "../../src/api";
 
 export class Edits {
-  static create(drawing: Drawing, [type, id, ...params]: string[]): Feedback {
+  static create(session: Session, drawing: Drawing, [type, id, ...params]: string[]): Feedback {
     const inGroup = params.length >= 2 && params.at(-2) === "in";
     const parent = inGroup ? params.splice(-2)[1] : undefined;
-    const shape = ShapeFactory.create(type!, id!, params);
+    const shape = session.create(type!, id!, params);
     drawing.add(shape, parent);
-    return { done: shape.label + " created" + (parent === undefined ? "" : " in g#" + parent),
+    return { done: shape.creationMessage + (parent === undefined ? "" : " in g#" + parent),
       undone: shape.label + " deleted" };
   }
 
@@ -36,8 +32,10 @@ export class Edits {
     return { done: shape.label + " scaled by " + factor, undone: shape.label + " restored to previous size and position" };
   }
 
-  static set(drawing: Drawing, [id, key, value]: string[]): Feedback {
+  static set(session: Session, drawing: Drawing, [id, key, value]: string[]): Feedback {
     const { shape } = drawing.locate(id!);
+    const handler = session.handler(shape, key!);
+    if (handler) return handler.apply(shape, key!, value!);
     const isContent = shape instanceof Text && key === "text";
     const old = isContent ? shape.content : shape.attribute(key!);
     shape.set(key!, value!);

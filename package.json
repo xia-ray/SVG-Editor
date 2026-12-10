@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "build:extension": "tsc -p extension && esbuild extension/src/extension.ts --bundle --platform=node --external:vscode --outfile=extension/dist/extension.js",
     "precli": "npm run --silent build",
-    "cli": "node dist/cli/main.js",
+    "cli": "node dist/src/cli/main.js",
     "test": "npm run --silent build && npm run --silent build:extension && node --test"
   },
   "engines": {

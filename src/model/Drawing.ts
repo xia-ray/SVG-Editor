@@ -73,7 +73,14 @@ export class Drawing {
   parentLabel(parent: Group): string { return parent === this.canvas ? "svg" : parent.label; }
 
   add(shape: Shape, containerId?: string): void {
-    this.ensureAvailable(shape.id);
+    const added = new Set<string>();
+    const check = (node: Shape): void => {
+      this.ensureAvailable(node.id);
+      if (added.has(node.id)) throw new Error("id already exists: " + node.id);
+      added.add(node.id);
+      node.children.forEach(check);
+    };
+    check(shape);
     const parent = containerId === undefined ? this.canvas : this.container(containerId);
     parent.insert(shape);
   }
@@ -110,6 +117,7 @@ export class Drawing {
   ungroup(id: string): void {
     const { shape, parent } = this.locate(id);
     if (!(shape instanceof Group)) throw new Error("not a container: " + id);
+    shape.assertUngroupable();
     if (parent === this.canvas) throw new Error("cannot ungroup top-level container: " + id);
     let index = parent.children.indexOf(shape);
     parent.remove(shape);
@@ -135,13 +143,13 @@ export class Drawing {
     parent.insert(shape, front ? parent.children.length : 0);
   }
 
-  tree(id?: string): string {
+  tree(id?: string, suffix: (shape: Shape) => string = () => ""): string {
     const start = id === undefined ? this.canvas : this.locate(id).shape;
-    const lines = [start === this.canvas ? "svg (" + this.size + ")" : start.summary];
+    const lines = [(start === this.canvas ? "svg (" + this.size + ")" : start.summary) + suffix(start)];
     const visit = (shape: Shape, prefix: string): void => {
       shape.children.forEach((child, index) => {
         const last = index === shape.children.length - 1;
-        lines.push(prefix + (last ? "└── " : "├── ") + child.summary);
+        lines.push(prefix + (last ? "└── " : "├── ") + child.summary + suffix(child));
         visit(child, prefix + (last ? "    " : "│   "));
       });
     };
