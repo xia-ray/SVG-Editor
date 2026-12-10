@@ -1,0 +1,22 @@
+{
+  "name": "svg-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 1 SVG command-line editor",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "precli": "npm run --silent build",
+    "cli": "node dist/cli/main.js",
+    "test": "npm run --silent build && node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "saxes": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "5.9"
+  }
+}
