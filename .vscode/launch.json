@@ -1,0 +1,7 @@
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "SVG Explorer and Outline", "type": "extensionHost", "request": "launch",
+    "args": ["--extensionDevelopmentPath=${workspaceFolder}/extension", "${workspaceFolder}/extension/examples"]
+  }]
+}

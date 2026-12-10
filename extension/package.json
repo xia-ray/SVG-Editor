@@ -1,0 +1,7 @@
+{
+  "name": "svg-explorer-outline", "displayName": "SVG Explorer and Outline",
+  "description": "SVG badges and source navigation in the native Outline.",
+  "publisher": "svg-editor-lab", "version": "0.1.0", "engines": { "vscode": "^1.90.0" },
+  "activationEvents": ["onStartupFinished", "onLanguage:xml"],
+  "main": "./dist/extension.js"
+}

@@ -1,5 +1,16 @@
 # Phase 1 · SVG 命令行编辑器
 
+## Phase 2 · VS Code 扩展
+
+在仓库根目录执行 `npm ci` 和 `npm run build:extension`，用 VS Code 打开仓库，按 F5 启动 “SVG Explorer and Outline”。也可运行 `code --extensionDevelopmentPath="<extension 的绝对路径>" extension/examples`。选择 example.svg，遇到图片预览时使用 **Reopen Editor With → Text Editor**。点击 Explorer 的 Outline 中的 `rect#start` 可定位至第 3 行。在文本编辑器中修改 id，大纲随下一次符号请求更新。
+
+![SVG 文件角标](images/vscode-svg-badge.png)
+![原生大纲定位到第 3 行](images/vscode-svg-outline.png)
+
+演示脚本先打开 reference/outline.json 观察内置 JSON 大纲，再切换到 SVG。VS Code 维护 Explorer、Outline 和文本编辑器，决定何时请求装饰和符号，并负责导航。扩展在 activate 中注册两个 provider，订阅随宿主退出释放。SvgBadge 将 URI 和文件类型适配为 FileDecoration，宿主把装饰叠加到已有资源行。它与经典 Decorator 都通过组合增加显示信息，但这里没有包装具有相同接口的资源对象；provider 是宿主回调。SvgSymbols 将 XML 解析事件的 UTF-16 偏移适配为 DocumentSymbol、Range 和子节点，宿主据此导航。[VS Code 源码导航与符号](https://code.visualstudio.com/docs/editing/editingevolved)
+
+复用评估：沿用 Phase 1 的 saxes 解析依赖。CLI 模型会补 id，只接受已知图形，并丢弃源位置；大纲应保留匿名元素、未知标签和当前缓冲区的源码范围。扩展独立构建轻量符号树，解析失败返回空列表。用 `npm test` 覆盖嵌套、匿名、多行、编辑更新和未完成 XML；`node scripts/capture-vscode.cjs "<Code 可执行文件>"` 在独立配置中复现两张真实截图。
+
 ## 运行
 
 在工程根目录使用 Node.js 22 或更高版本执行以下命令。进入 `svg>` 后，输入 `help` 查看语法。CLI 也能从标准输入逐行回放脚本。
